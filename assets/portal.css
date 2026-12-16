@@ -413,3 +413,21 @@ body:has(#auth:not([hidden])) .sidebar-generate{display:none}
 .auth-layout{display:flex;align-items:center;justify-content:center;padding:28px 20px;max-width:none}
 #auth .auth-card{width:min(440px,100%)}
 @media(max-width:760px){.auth-layout{padding:14px 14px}}
+
+/* Painel enxuto: nome, o que falta e o botão do passo seguinte. A própria
+   conta fica no topo, destacada. */
+.team-table td.doctor{width:50%}
+.team-table td.status{width:auto;white-space:nowrap}
+.team-table .me-tag{display:inline-block;margin-top:3px;font:500 9px/1.6 var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--teal)}
+.team-table tr.me td{background:var(--teal-soft)}
+.team-table tr.me td:first-child{box-shadow:inset 3px 0 0 var(--teal)}
+.team-table tr.me .doctor-cell strong{font-weight:600}
+.team-table .row-actions a.primary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:38px;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:500}
+@media(max-width:760px){
+ .team-table tr{grid-template-columns:1fr auto;align-items:center;gap:8px 12px}
+ .team-table td.doctor{grid-column:1;width:auto}
+ .team-table td.status{grid-column:2;justify-self:end}
+ .team-table td.actions-col{grid-column:1/-1}
+ .team-table tr.me{background:var(--teal-soft);box-shadow:inset 3px 0 0 var(--teal)}
+ .team-table .row-actions:empty{display:none}
+}

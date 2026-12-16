@@ -41,19 +41,22 @@ const lastDay=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UT
 const fold=v=>String(v??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('pt-BR');
 // Situação de cada médico no mês. "Entregue" = PDF assinado anexado no portal.
 const STATUS={pendente:['Pendente','neutral'],atraso:['Em atraso','danger'],imprimir:['Esperando impressão','warning'],impressa:['Impressa','info'],concluida:['Concluída','success']};
+/* O painel diz, em duas palavras, o que falta para aquela pessoa. O texto
+   longo vira só a explicação de apoio, fora da linha. */
 function situation(r) {
  const today=nowDate(),dl=r.deadline||lastDay(ref());
  if(r.uploaded_at) {
   const late=diffDays(dl,dayOf(r.uploaded_at)),note=late>0?`entregue com ${plural(late,'dia','dias')} de atraso`:'entregue no prazo';
-  if(r.sent_at)return {key:'concluida',detail:note,late:late>0};
-  if(r.printed_at)return {key:'impressa',detail:'falta confirmar o envio · '+note,late:late>0};
-  return {key:'imprimir',detail:note,late:late>0};
+  if(r.sent_at)return {key:'concluida',label:'Concluída',detail:note,late:late>0};
+  if(r.printed_at)return {key:'impressa',label:'Falta enviar',detail:'falta confirmar o envio · '+note,late:late>0};
+  return {key:'imprimir',label:'Falta imprimir',detail:note,late:late>0};
  }
+ const label=r.generated_at?'Falta assinar':'Nada feito';
  const step=r.generated_upload_id?'no portal, falta a assinatura'
   :r.generated_at?'gerada, falta anexar assinada':'guia ainda não gerada';
- if(today>dl)return {key:'atraso',detail:`${plural(diffDays(dl,today),'dia','dias')} de atraso · ${step}`,late:true};
+ if(today>dl)return {key:'atraso',label,detail:`${plural(diffDays(dl,today),'dia','dias')} de atraso · ${step}`,late:true};
  const left=diffDays(today,dl);
- return {key:'pendente',detail:step+' · '+(left===0?'prazo termina hoje':`faltam ${plural(left,'dia','dias')}`)};
+ return {key:'pendente',label,detail:step+' · '+(left===0?'prazo termina hoje':`faltam ${plural(left,'dia','dias')}`)};
 }
 let chip='all',prevRows=[],printing=null;
 let user=null,profile=null,units=[],months=[],rows=[],requests=[],adminGuides=[],uploads=[],users=[],events=[],batches=[],view='dashboard',authMode='login',loadVersion=0,toastTimer,blobUrls=[],lastUpdated=null;
@@ -119,23 +122,33 @@ function rowActions(r) {
  const print=(label,cls)=>cls.includes('ghost')?`<button type="button" class="${cls} icon-only" data-action="print-one" data-id="${r.guide_id}" title="Reimprimir" aria-label="Reimprimir a guia de ${esc(r.name)}">${PRINTER}<span class="label">${label}</span></button>`:`<button type="button" class="${cls}" data-action="print-one" data-id="${r.guide_id}">${PRINTER} ${label}</button>`;
  if(!r.current_upload_id)return r.generated_upload_id
   ?`<button type="button" class="sm ghost icon-only" data-action="print-generated" data-id="${r.guide_id}" title="Imprimir a via gerada" aria-label="Imprimir a via gerada de ${esc(r.name)} para assinatura">${PRINTER}<span class="label">Via para assinar</span></button>`
-  :'<span class="when empty">—</span>';
+  :'';
  if(!r.printed_at)return print('Imprimir','primary sm');
  if(!r.sent_at)return `<button type="button" class="primary sm" data-action="row-send" data-id="${r.guide_id}" data-upload="${r.current_upload_id}">Confirmar envio</button>${print('Reimprimir','sm ghost')}`;
  return print('Reimprimir','sm ghost');
 }
+/* Cada linha é um nome e, na frente dele, o que falta. A própria conta vai
+   para o topo, com o botão do passo seguinte. */
+function minhaAcao(r){
+ if(!r.generated_at)return '<a class="primary sm" href="index.html">Gerar minha guia</a>';
+ if(!r.uploaded_at)return '<button type="button" class="primary sm" data-action="my-next">Anexar assinada</button>';
+ if(!r.sent_at)return '<button type="button" class="sm ghost" data-action="my-next">Acompanhar</button>';
+ return '<span class="badge success">Nada pendente</span>';
+}
 function renderTable() {
  const query=fold($('#search').value.trim()),digits=query.replace(/\D/g,''),manage=canManage();
  const all=visibleRows(),data=all.map(r=>({...r,s:situation(r)})).filter(r=>chip==='all'||r.s.key===chip)
-  .filter(r=>!query||fold(r.name).includes(query)||(digits&&String(r.crm||'').replace(/\D/g,'').includes(digits)));
- $('#team-table').classList.toggle('no-actions',!manage);
- const crm=r=>[r.crm?'CRM '+r.crm:'CRM não informado',r.rqe?'RQE '+r.rqe:''].filter(Boolean).join(' · ');
- $('#team-body').innerHTML=data.length?data.map(r=>{const [label,tone]=STATUS[r.s.key];return `<tr class="st-${r.s.key}">
-<td class="doctor" data-label="Médico"><div class="doctor-cell"><span class="avatar" aria-hidden="true">${esc(initials(r.name))}</span><div><strong>${esc(r.name)}</strong><small>${esc(crm(r))}</small></div></div></td>
-<td class="status" data-label="Situação"><span class="badge ${tone}">${label}</span><small class="detail ${r.s.late?'late':''}">${esc(r.s.detail)}</small></td>
-<td data-label="Emitida">${when(r.generated_at)}</td><td data-label="Entregue">${when(r.uploaded_at)}</td><td data-label="Impressa">${when(r.printed_at)}</td><td data-label="Enviada">${when(r.sent_at)}</td>
-<td class="num" data-label="Folhas">${r.guide_pages?r.guide_pages:'<span class="when empty">—</span>'}</td>
-<td class="actions-col"><div class="row-actions">${rowActions(r)}</div></td></tr>`;}).join(''):`<tr><td colspan="8" class="empty-state"><strong>${all.length?'Ninguém nesta situação':'Nenhum médico vinculado'}</strong>${all.length?'Escolha outro filtro ou limpe a busca.':'Os médicos aparecem aqui assim que a conta for vinculada à unidade.'}</td></tr>`;
+  .filter(r=>!query||fold(r.name).includes(query)||(digits&&String(r.crm||'').replace(/\D/g,'').includes(digits)))
+  .sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id));
+ $('#team-table').classList.toggle('no-actions',false);
+ const datas=r=>['Emitida '+(r.generated_at?stamp(r.generated_at):'—'),'Entregue '+(r.uploaded_at?stamp(r.uploaded_at):'—'),'Impressa '+(r.printed_at?stamp(r.printed_at):'—'),'Enviada '+(r.sent_at?stamp(r.sent_at):'—')].join(' · ');
+ $('#team-body').innerHTML=data.length?data.map(r=>{
+  const [,tone]=STATUS[r.s.key],eu=r.user_id===user.id;
+  const acao=eu?minhaAcao(r):(manage?rowActions(r):'');
+  return `<tr class="st-${r.s.key}${eu?' me':''}" title="${esc(datas(r))}">
+<td class="doctor" data-label="Médico"><div class="doctor-cell"><span class="avatar" aria-hidden="true">${esc(initials(r.name))}</span><div><strong>${esc(r.name)}</strong>${eu?'<small class="me-tag">você</small>':''}</div></div></td>
+<td class="status" data-label="Situação"><span class="badge ${tone}">${esc(r.s.label)}</span></td>
+<td class="actions-col"><div class="row-actions">${acao}</div></td></tr>`;}).join(''):`<tr><td colspan="3" class="empty-state"><strong>${all.length?'Ninguém nesta situação':'Nenhum médico vinculado'}</strong>${all.length?'Escolha outro filtro ou limpe a busca.':'Os médicos aparecem aqui assim que a conta for vinculada à unidade.'}</td></tr>`;
  $('#table-footer').textContent=`${data.length} de ${plural(all.length,'médico','médicos')} · Referência ${monthName($('#reference').value)} · Atualizado às ${lastUpdated?clock(lastUpdated):'—'} · Horário de Salvador`;
 }
 function renderMine() {
@@ -420,6 +433,7 @@ $('#app').addEventListener('click',e=>{
  busy(b,async()=>{
   const id=b.dataset.id,action=b.dataset.action;
   if(action==='original')return openOriginal(id);
+  if(action==='my-next')return setView('mine');
   if(action==='print-one')return printOne(id);
   if(action==='print-generated')return printGenerated(id);
   if(action==='row-send'){const r=rows.find(x=>x.guide_id===id);if(!await confirmAction('Confirmar envio?',`Confirme que a guia impressa de ${r?.name||'médico'} foi efetivamente entregue/enviada ao destino.`))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:b.dataset.upload});await load();notify('Envio registrado.');return;}
