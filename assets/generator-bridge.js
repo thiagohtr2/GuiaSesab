@@ -81,20 +81,64 @@ window.gsBeforeGenerate=async()=>{
  if(!unit)return true;
  try{
   const reference=document.querySelector('#f-ano').value+'-'+String(Number(document.querySelector('#f-mes').value)+1).padStart(2,'0')+'-01';
-  const guides=await api.list('gs_guides',`user_id=eq.${profile.id}&unit_id=eq.${unit.id}&reference=eq.${reference}&select=id,current_upload_id,sent_at`);
+  const guides=await api.list('gs_guides',`user_id=eq.${profile.id}&unit_id=eq.${unit.id}&reference=eq.${reference}&select=*`);
   if(guides[0]?.sent_at){message('Esta guia já foi enviada. Peça a reabertura à administração antes de gerar uma correção.',true);return false;}
   return !guides[0]?.current_upload_id||window.confirm('Esta referência já tem um anexo assinado. Gerar uma nova guia reinicia as etapas de anexo, impressão e envio. O original anterior será preservado. Continuar?');
  }catch(e){message('A guia poderá ser baixada, mas não foi possível verificar o acompanhamento: '+e.message,true);return true;}
 };
+/* Terceiro destino da guia, ao lado de salvar e baixar: guardá-la no portal.
+   É a via ainda sem assinatura — serve para a equipe ver quem já fez a sua e
+   para a administração imprimi-la para assinatura. */
+let guiaRegistrada=null;
+async function enviarAoPortal(botao){
+ const guia=window.gsUltimaGuia;
+ if(!guia?.bytes)throw new Error('Gere a guia antes de enviá-la.');
+ if(!profile||!unit)throw new Error('Entre em uma unidade para enviar a guia ao portal.');
+ if(!guiaRegistrada)throw new Error('A guia ainda não foi registrada no portal. Gere-a novamente.');
+ const rotulo=botao.textContent;botao.disabled=true;botao.textContent='Enviando…';
+ try{
+  const bytes=guia.bytes;
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const upload=await api.rpc('gs_reserve_upload',{p_guide:guiaRegistrada,p_sha256:hash,p_total_pages:guia.paginas,
+   p_original_name:guia.arquivo.slice(0,180),p_byte_size:bytes.byteLength,p_kind:'gerada'});
+  await api.uploadFile(upload.path,new Blob([bytes],{type:'application/pdf'}));
+  await api.rpc('gs_finalize_upload',{p_upload:upload.id});
+  botao.textContent='Enviada ✓';
+  message('Guia enviada ao portal. Abrindo o acompanhamento…');
+  setTimeout(()=>{location.href='portal.html?view=dashboard';},900);
+ }catch(e){
+  botao.disabled=false;botao.textContent=rotulo;
+  throw e;
+ }
+}
+function botaoEnviar(){
+ const acoes=document.querySelector('#res-body .row');
+ if(!acoes||acoes.querySelector('#gs-send-portal'))return;
+ // Enviar ao portal passa a ser a ação principal; salvar e baixar continuam
+ // ali para quem quiser o arquivo no próprio aparelho.
+ acoes.querySelector('.primary')?.classList.remove('primary');
+ const botao=document.createElement('button');
+ botao.id='gs-send-portal';botao.type='button';botao.className='primary';
+ botao.textContent='Enviar ao portal';
+ botao.addEventListener('click',()=>enviarAoPortal(botao).catch(e=>message(e.message,true)));
+ acoes.append(botao);
+ const nota=document.createElement('p');
+ nota.className='gs-send-note';
+ nota.textContent='Enviar ao portal: a guia fica no sistema para a equipe ver e a administração imprimir. Falta só a assinatura.';
+ acoes.after(nota);
+}
 window.addEventListener('gs:generated',async e=>{
  const snapshot=e.detail;
+ guiaRegistrada=null;
  if(!api.getSession()){message('PDF gerado. Entre no portal antes de gerar a guia para registrar seu acompanhamento.');return;}
  try{
   await context();
   if(!profile||!unit)throw new Error('Complete seu cadastro e vínculo com uma unidade.');
   if(snapshot.name.trim().toLocaleUpperCase('pt-BR')!==profile.name.trim().toLocaleUpperCase('pt-BR')||snapshot.unit!==unit.name)throw new Error('Os dados da guia diferem da conta conectada. Confira o nome e a unidade antes de registrar.');
-  await api.rpc('gs_register_generation',{p_unit:unit.id,p_reference:snapshot.reference,p_guide_pages:snapshot.guidePages,p_total_pages:snapshot.totalPages});
-  message('Guia registrada no portal. Agora assine o arquivo completo pelo gov.br e anexe-o em Minha guia.');
+  guiaRegistrada=await api.rpc('gs_register_generation',{p_unit:unit.id,p_reference:snapshot.reference,p_guide_pages:snapshot.guidePages,p_total_pages:snapshot.totalPages});
+  botaoEnviar();
+  message('Guia registrada no portal. Envie-a ao portal ou assine pelo gov.br e anexe o arquivo assinado.');
  }catch(e){message('O PDF foi gerado, mas o acompanhamento não foi registrado: '+e.message,true);}
 });
 init();

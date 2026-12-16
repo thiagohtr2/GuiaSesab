@@ -60,6 +60,13 @@ test('Convite: link entra direto na unidade, a pessoa participa de várias e o l
   await rpc('gs_register_generation',{p_unit:a,p_reference:'2026-12-01',p_guide_pages:1,p_total_pages:2});
   await rpc('gs_register_generation',{p_unit:b,p_reference:'2026-12-01',p_guide_pages:1,p_total_pages:2});
 
+  // A via gerada fica guardada sem contar como anexo assinado.
+  const guia=await rpc('gs_register_generation',{p_unit:a,p_reference:'2026-12-01',p_guide_pages:1,p_total_pages:2},200);
+  await rpc('gs_reserve_upload',{p_guide:guia,p_sha256:'b'.repeat(64),p_total_pages:9,p_original_name:'x.pdf',p_byte_size:1000,p_kind:'gerada'},400);
+  const via=await rpc('gs_reserve_upload',{p_guide:guia,p_sha256:'b'.repeat(64),p_total_pages:2,p_original_name:'12-2026_Guia.pdf',p_byte_size:1000,p_kind:'gerada'});
+  assert.equal(via.kind,'gerada');
+  await rpc('gs_reserve_upload',{p_guide:guia,p_sha256:'c'.repeat(64),p_total_pages:2,p_original_name:'x.pdf',p_byte_size:1000,p_kind:'rascunho'},400);
+
   // Quem não administra não vê nem troca o convite.
   await rpc('gs_invite_code',{p_unit:a},400);
   await rpc('gs_reset_invite',{p_unit:a},400);

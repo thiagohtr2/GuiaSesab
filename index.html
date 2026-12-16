@@ -540,7 +540,7 @@ async function gerar(){
     blobs.push(url);
     /* Guarda a guia recém-gerada para a etapa de assinatura poder entregá-la
        de novo, sem a pessoa ter de procurar onde o arquivo foi parar. */
-    window.gsUltimaGuia = { arquivo: arquivo, url: url, entregar: () => entregar(bytes, arquivo) };
+    window.gsUltimaGuia = { arquivo: arquivo, url: url, bytes: bytes, paginas: totalPaginas, entregar: () => entregar(bytes, arquivo) };
 
     const corpo = $("#res-body");
     corpo.innerHTML = "";

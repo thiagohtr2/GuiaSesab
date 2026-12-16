@@ -49,7 +49,8 @@ function situation(r) {
   if(r.printed_at)return {key:'impressa',detail:'falta confirmar o envio · '+note,late:late>0};
   return {key:'imprimir',detail:note,late:late>0};
  }
- const step=r.generated_at?'gerada, falta anexar assinada':'guia ainda não gerada';
+ const step=r.generated_upload_id?'no portal, falta a assinatura'
+  :r.generated_at?'gerada, falta anexar assinada':'guia ainda não gerada';
  if(today>dl)return {key:'atraso',detail:`${plural(diffDays(dl,today),'dia','dias')} de atraso · ${step}`,late:true};
  const left=diffDays(today,dl);
  return {key:'pendente',detail:step+' · '+(left===0?'prazo termina hoje':`faltam ${plural(left,'dia','dias')}`)};
@@ -116,7 +117,9 @@ const when=v=>{if(!v)return '<span class="when empty">—</span>';const [day,hou
 const PRINTER='<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>';
 function rowActions(r) {
  const print=(label,cls)=>cls.includes('ghost')?`<button type="button" class="${cls} icon-only" data-action="print-one" data-id="${r.guide_id}" title="Reimprimir" aria-label="Reimprimir a guia de ${esc(r.name)}">${PRINTER}<span class="label">${label}</span></button>`:`<button type="button" class="${cls}" data-action="print-one" data-id="${r.guide_id}">${PRINTER} ${label}</button>`;
- if(!r.current_upload_id)return '<span class="when empty">—</span>';
+ if(!r.current_upload_id)return r.generated_upload_id
+  ?`<button type="button" class="sm ghost icon-only" data-action="print-generated" data-id="${r.guide_id}" title="Imprimir a via gerada" aria-label="Imprimir a via gerada de ${esc(r.name)} para assinatura">${PRINTER}<span class="label">Via para assinar</span></button>`
+  :'<span class="when empty">—</span>';
  if(!r.printed_at)return print('Imprimir','primary sm');
  if(!r.sent_at)return `<button type="button" class="primary sm" data-action="row-send" data-id="${r.guide_id}" data-upload="${r.current_upload_id}">Confirmar envio</button>${print('Reimprimir','sm ghost')}`;
  return print('Reimprimir','sm ghost');
@@ -137,7 +140,7 @@ function renderTable() {
 }
 function renderMine() {
  const guide=rows.find(r=>r.user_id===user.id&&r.unit_id===selectedUnit())||null;
- const items=[['Guia gerada',guide?.generated_at],['Anexo assinado',guide?.uploaded_at],['Impressão',guide?.printed_at],['Envio',guide?.sent_at]];
+ const items=[['Guia gerada',guide?.generated_at],['Enviada ao portal',guide?.generated_upload_id?guide.generated_at:null],['Anexo assinado',guide?.uploaded_at],['Impressão',guide?.printed_at],['Envio',guide?.sent_at]];
  let html='<div class="progress-steps">'+items.map(([label,value],i)=>`<div class="progress-step ${value?'done':''}"><span class="step-number">${value?'✓':i+1}</span><strong>${label}</strong><small class="muted">${value?esc(stamp(value)):'Aguardando'}</small></div>`).join('')+'</div>';
  if(!profile)html+='<div class="notice">Complete o cadastro na aba Minha conta para vincular suas guias ao portal.</div>';
  else if(!memberships.length)html+='<div class="notice">Sua conta ainda não participa de nenhuma unidade. Entre pelo link de convite da sua equipe ou solicite acesso em Minha conta.</div>';
@@ -166,7 +169,7 @@ function renderManage() {
  const manageable=canManage();
  $('#deadline-form button').disabled=!manageable;$('#merge').disabled=!manageable;
  $('#deadline').value=months.find(m=>m.unit_id===selectedUnit())?.deadline||'';
- $('#admin-guides').innerHTML=!manageable?'<p class="muted">Selecione uma unidade que você administra para gerenciar as guias.</p>':adminGuides.length?adminGuides.map(g=>`<div class="entry-row"><div class="row">${g.current_upload_id?`<input type="checkbox" data-batch-guide="${g.id}" checked aria-label="Incluir guia de ${esc(names.get(g.user_id)||'médico')} no lote">`:''}<div><strong>${esc(names.get(g.user_id)||'Médico')}</strong><small>${g.uploaded_at?'Anexo recebido em '+esc(stamp(g.uploaded_at)):'Ainda sem anexo assinado'}${g.sent_at?' · Envio confirmado em '+esc(stamp(g.sent_at)):''}</small></div></div><div class="entry-actions">${g.current_upload_id?`<button data-action="original" data-id="${g.current_upload_id}">Original assinado →</button>`:''}${g.printed_at&&!g.sent_at?`<button class="primary" data-action="send" data-id="${g.id}">Confirmar envio</button>`:''}${g.sent_at||g.printed_at?`<button data-action="reopen" data-id="${g.id}">Reabrir</button>`:''}</div></div>`).join(''):'<p class="muted">Nenhuma guia gerada nesta referência.</p>';
+ $('#admin-guides').innerHTML=!manageable?'<p class="muted">Selecione uma unidade que você administra para gerenciar as guias.</p>':adminGuides.length?adminGuides.map(g=>`<div class="entry-row"><div class="row">${g.current_upload_id?`<input type="checkbox" data-batch-guide="${g.id}" checked aria-label="Incluir guia de ${esc(names.get(g.user_id)||'médico')} no lote">`:''}<div><strong>${esc(names.get(g.user_id)||'Médico')}</strong><small>${g.uploaded_at?'Anexo recebido em '+esc(stamp(g.uploaded_at)):g.generated_upload_id?'Via gerada no portal · falta a assinatura':'Ainda sem anexo assinado'}${g.sent_at?' · Envio confirmado em '+esc(stamp(g.sent_at)):''}</small></div></div><div class="entry-actions">${g.current_upload_id?`<button data-action="original" data-id="${g.current_upload_id}">Original assinado →</button>`:''}${!g.current_upload_id&&g.generated_upload_id?`<button data-action="print-generated" data-id="${g.id}">Imprimir via para assinar</button>`:''}${g.printed_at&&!g.sent_at?`<button class="primary" data-action="send" data-id="${g.id}">Confirmar envio</button>`:''}${g.sent_at||g.printed_at?`<button data-action="reopen" data-id="${g.id}">Reabrir</button>`:''}</div></div>`).join(''):'<p class="muted">Nenhuma guia gerada nesta referência.</p>';
  /* O link de convite é o caminho normal de entrada na equipe: a pessoa se
     cadastra por ele e já cai dentro da unidade, sem aprovação. */
  const unidade=units.find(u=>u.id===selectedUnit());
@@ -184,7 +187,7 @@ function renderManage() {
   const disponiveis=units.filter(unit=>!(u.units||[]).some(v=>v.unit_id===unit.id));
   return `<div class="entry-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email)} · ${esc(u.crm||'CREMEB não preenchido')}${u.role==='master'?' · conta master':''}</small><div class="row" style="margin-top:6px">${vinculos}</div></div><div class="entry-actions"><label class="sr-only" for="user-unit-${u.id}">Somar unidade a ${esc(u.name)}</label><select id="user-unit-${u.id}" data-user-unit="${u.id}"><option value="">Somar unidade…</option>${disponiveis.map(unit=>`<option value="${unit.id}">${esc(unit.name)}</option>`).join('')}</select><button data-action="assign" data-id="${u.id}">Vincular</button></div></div>`;
  }).join('');
- const actions={unit_created:'Unidade criada',unit_assigned:'Vínculo definido pela conta master',request_decided:'Solicitação decidida',role_changed:'Permissão alterada',deadline_changed:'Prazo atualizado',generated:'Guia gerada',signed_file_received:'Anexo assinado recebido',batch_created:'Lote de impressão preparado',print_confirmed:'Impressão confirmada',sent_confirmed:'Envio confirmado',reopened:'Guia reaberta'};
+ const actions={unit_created:'Unidade criada',unit_assigned:'Vínculo definido pela conta master',request_decided:'Solicitação decidida',role_changed:'Permissão alterada',deadline_changed:'Prazo atualizado',generated:'Guia gerada',generated_file_received:'Via gerada enviada ao portal',signed_file_received:'Anexo assinado recebido',member_added:'Entrou na equipe',member_removed:'Saiu da equipe',member_role_changed:'Papel na unidade alterado',joined_by_invite:'Entrou pelo convite',invite_reset:'Link de convite trocado',batch_created:'Lote de impressão preparado',print_confirmed:'Impressão confirmada',sent_confirmed:'Envio confirmado',reopened:'Guia reaberta'};
  $('#events').innerHTML=events.length?events.map(e=>`<div class="event">${esc(actions[e.action]||e.action)}<small>${esc(stamp(e.created_at))} · ${esc(names.get(e.actor)||'Administração')}</small></div>`).join(''):'<p class="muted">Nenhuma operação registrada para esta unidade.</p>';
  $$('#batch-result [data-action="print"]').forEach(button=>{if(batches.some(b=>b.id===button.dataset.id&&b.printed_at)){const label=document.createElement('span');label.className='badge success';label.textContent='Impressão confirmada';button.replaceWith(label);}});
  let recent=$('#recent-batches');if(!recent){recent=document.createElement('div');recent.id='recent-batches';$('#batch-result').after(recent);}
@@ -287,6 +290,18 @@ async function merge() {
  result.innerHTML=`<strong>Cópia para impressão preparada.</strong><p class="field-hint">${guides.length} médico(s) · ${files.reduce((n,f)=>n+f.guide_pages,0)} folhas de guia · sem relatórios · lote ${esc(batch.slice(0,8))}</p><div class="row"><a class="button" href="${url}" download="${filename}">Baixar novamente</a><a class="button" href="${url}" target="_blank" rel="noopener">Abrir para imprimir</a><button class="primary" data-action="print" data-id="${batch}">Confirmar que imprimi</button></div>`;
  notify('PDF completo gerado. Confirme a impressão depois de imprimir.');
  await load();
+}
+/* A via gerada é só o documento em branco para colher a assinatura: imprimir
+   não cria lote nem conta como impressão da guia entregue. */
+async function printGenerated(guideId) {
+ const r=rows.find(x=>x.guide_id===guideId);if(!r?.generated_upload_id)throw new Error('Esta guia ainda não foi enviada ao portal.');
+ const u=uploads.find(u=>u.id===r.generated_upload_id)||(await api.list('gs_uploads','id=eq.'+r.generated_upload_id+'&select=*'))[0];
+ if(!u)throw new Error('Arquivo indisponível para esta conta.');
+ const bytes=await api.originalBytes(u.path);
+ const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));blobUrls.push(url);
+ document.querySelector('.print-frame')?.remove();
+ const frame=document.createElement('iframe');frame.className='print-frame';frame.title='Via gerada para assinatura';frame.src=url;document.body.appendChild(frame);
+ frame.addEventListener('load',()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}catch{window.open(url,'_blank','noopener');}});
 }
 async function printOne(guideId) {
  const r=rows.find(x=>x.guide_id===guideId);if(!r?.current_upload_id)throw new Error('Esta guia ainda não tem PDF assinado.');
@@ -406,6 +421,7 @@ $('#app').addEventListener('click',e=>{
   const id=b.dataset.id,action=b.dataset.action;
   if(action==='original')return openOriginal(id);
   if(action==='print-one')return printOne(id);
+  if(action==='print-generated')return printGenerated(id);
   if(action==='row-send'){const r=rows.find(x=>x.guide_id===id);if(!await confirmAction('Confirmar envio?',`Confirme que a guia impressa de ${r?.name||'médico'} foi efetivamente entregue/enviada ao destino.`))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:b.dataset.upload});await load();notify('Envio registrado.');return;}
   if(action==='my-original')return openOriginal(rows.find(r=>r.user_id===user.id)?.current_upload_id);
   if(action==='print') {if(!await confirmAction('Confirmar impressão?','Confirme apenas após imprimir todas as folhas deste lote. A data e sua conta ficarão registradas.'))return;await api.rpc('gs_confirm_print',{p_batch:id});}

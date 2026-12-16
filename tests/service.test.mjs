@@ -57,5 +57,16 @@ test('Netlify Functions service: verified identity, CSRF, server-side unit permi
   const records=await (await request('data/gs_uploads?unit_id=eq.'+b)).json();assert.equal(records.length,0);
   active=identities[2];const password=await request('auth/password',{method:'POST',body:{password:'new-secure-test-password'}});assert.equal(password.status,200);assert.equal(passwordUpdates,1);
   await rpc('gs_reserve_upload',{p_guide:guide,p_sha256:sha,p_total_pages:3,p_original_name:'big.pdf',p_byte_size:15*1024*1024+1},400);
+  // Via gerada: fica guardada sem apagar o anexo assinado nem reiniciar etapas.
+  const antes=(await db.query('select current_upload_id,uploaded_at,printed_at from public.gs_guides where id=$1',[guide])).rows[0];
+  const gerada=await rpc('gs_reserve_upload',{p_guide:guide,p_sha256:sha,p_total_pages:3,p_original_name:'12-2026_Guia.pdf',p_byte_size:bytes.byteLength,p_kind:'gerada'});
+  assert.equal(gerada.kind,'gerada');
+  for(let offset=0;offset<bytes.byteLength;offset+=CHUNK_SIZE)assert.equal((await request(`files/chunk?upload=${gerada.id}&index=${offset/CHUNK_SIZE}`,{method:'POST',bytes:bytes.slice(offset,offset+CHUNK_SIZE)})).status,200);
+  await rpc('gs_finalize_upload',{p_upload:gerada.id});
+  const depois=(await db.query('select generated_upload_id,current_upload_id,uploaded_at,printed_at from public.gs_guides where id=$1',[guide])).rows[0];
+  assert.equal(depois.generated_upload_id,gerada.id);
+  assert.equal(depois.current_upload_id,antes.current_upload_id,'a via gerada não substitui o anexo assinado');
+  assert.deepEqual([depois.uploaded_at,depois.printed_at],[antes.uploaded_at,antes.printed_at],'nem reinicia as etapas');
+  assert.equal((await db.query("select count(*)::int as n from public.gs_events where guide_id=$1 and action='generated_file_received'",[guide])).rows[0].n,1);
  }finally{await db.close();}
 });

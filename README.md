@@ -37,6 +37,12 @@ Uma pessoa participa de **várias unidades** (tabela `gs_memberships`), e o pape
 - A administração da unidade promove, rebaixa e remove membros. A unidade nunca fica sem administrador, e ninguém se remove da unidade que administra.
 - No gerador, quem tem mais de uma unidade escolhe em uma lista; a escolha fica no `localStorage` e define a unidade da guia.
 
+## Três destinos da guia gerada
+
+No passo "Guia" há **Salvar** (compartilhamento do celular), **Baixar** (download direto) e **Enviar ao portal**, que é a ação destacada para quem está conectado a uma unidade.
+
+Enviar ao portal guarda a **via ainda sem assinatura** (`gs_uploads.kind='gerada'`, apontada por `gs_guides.generated_upload_id`) e leva de volta ao dashboard. Ela não é o anexo assinado: não preenche `uploaded_at`, não reinicia impressão nem envio, e o estágio da pessoa passa a dizer "no portal, falta a assinatura". A administração abre e imprime essa via para colher a assinatura — imprimir aqui não cria lote, porque ainda não é documento entregue. Gerar a guia de novo troca a revisão e descarta a via guardada.
+
 ## Dashboard
 
 Mostra sempre **todos os médicos vinculados à unidade** no mês escolhido (‹ › para trocar de mês). Cada pessoa alterna entre as unidades de que participa; a conta master, entre todas.

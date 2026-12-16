@@ -46,7 +46,7 @@ const RPC={
  gs_decide_request:[['p_id',uuid],['p_approve',bool]],gs_set_role:[['p_user',uuid],['p_role',v=>text(v,12)]],
  gs_set_deadline:[['p_unit',uuid],['p_reference',reference],['p_deadline',date]],
  gs_register_generation:[['p_unit',uuid],['p_reference',reference],['p_guide_pages',v=>integer(v,1,6)],['p_total_pages',v=>integer(v,1,30)]],
- gs_reserve_upload:[['p_guide',uuid],['p_sha256',v=>{if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))fail(400,'Hash inválido.');return v;}],['p_total_pages',v=>integer(v,1,30)],['p_original_name',v=>text(v,180)],['p_byte_size',v=>integer(v,1,MAX_FILE)]],
+ gs_reserve_upload:[['p_guide',uuid],['p_sha256',v=>{if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))fail(400,'Hash inválido.');return v;}],['p_total_pages',v=>integer(v,1,30)],['p_original_name',v=>text(v,180)],['p_byte_size',v=>integer(v,1,MAX_FILE)],['p_kind',v=>{const k=v===undefined?'assinada':text(v,10);if(!['gerada','assinada'].includes(k))fail(400,'Tipo de arquivo inválido.');return k;}]],
  gs_create_batch:[['p_unit',uuid],['p_reference',reference],['p_uploads',v=>{if(!Array.isArray(v)||v.length<1||v.length>200)fail(400,'Lote inválido.');return v.map(uuid);}]],
  gs_confirm_print:[['p_batch',uuid]],gs_mark_sent:[['p_guide',uuid],['p_upload',uuid]],gs_reopen:[['p_guide',uuid]],
  gs_dashboard:[['p_reference',reference]],gs_users:[]
