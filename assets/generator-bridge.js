@@ -2,12 +2,40 @@ import './onepage-wizard.js';
 import './accessible-calendar.js';
 import * as api from './api.js';
 const status=document.querySelector('#portal-status');
-let profile=null,unit=null;
+let profile=null,unit=null,unidades=[];
 function message(text,warning=false){status.replaceChildren();status.classList.toggle('warning',warning);const span=document.createElement('span');span.textContent=text+' ';const a=document.createElement('a');a.href='portal.html?view=mine';a.textContent='Acessar meu acompanhamento →';status.append(span,a);status.hidden=false;}
 async function context(){
  if(!api.getSession())return;
  const user=await api.currentUser();profile=(await api.list('gs_profiles','id=eq.'+user.id+'&select=*'))[0];
- unit=profile?.unit_id?(await api.list('gs_units','id=eq.'+profile.unit_id+'&select=*'))[0]:null;
+ if(!profile){unidades=[];unit=null;return;}
+ // Vínculo múltiplo: a guia é sempre de uma unidade, escolhida aqui.
+ const vinculos=await api.list('gs_memberships','user_id=eq.'+user.id+'&select=*');
+ const todas=vinculos.length?await api.list('gs_units','select=*&order=name.asc'):[];
+ unidades=vinculos.map(v=>todas.find(u=>u.id===v.unit_id)).filter(Boolean);
+ unit=unidades.find(u=>u.id===unit?.id)||unidades.find(u=>u.id===localStorage.getItem('gs:unidade'))||unidades[0]||null;
+}
+/* Com uma unidade só, o campo segue um texto travado; com várias, vira lista,
+   e trocar a lista reescreve unidade e empresa na guia. */
+function montarUnidades(){
+ const pick=document.querySelector('#f-unidade-pick'),campo=document.querySelector('#f-unidade');
+ if(unidades.length<2){pick.hidden=true;campo.hidden=false;return;}
+ pick.hidden=false;campo.hidden=true;
+ pick.innerHTML=unidades.map(u=>`<option value="${u.id}">${u.name.replace(/[<>&]/g,'')}</option>`).join('');
+ pick.value=unit?.id||'';
+ pick.onchange=()=>{
+  unit=unidades.find(u=>u.id===pick.value)||null;
+  try{localStorage.setItem('gs:unidade',pick.value);}catch{}
+  preencher();
+  message('Esta guia será registrada em '+(unit?.name||'—')+'.');
+ };
+}
+function preencher(){
+ const data={'#f-nome':profile?.name,'#f-crm':profile?.crm,'#f-rqe':profile?.rqe,'#f-esp':profile?.specialty,'#f-unidade':unit?.name,'#f-empresa':unit?.company};
+ Object.entries(data).forEach(([selector,value])=>{
+  if(!value)return;
+  const el=document.querySelector(selector);if(!el)return;
+  el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
+ });
 }
 /* Gerar guia agora exige conta: os dados do carimbo vêm do cadastro e a geração
    fica registrada no portal. Quem não está logado vê só a trava. */
@@ -39,16 +67,10 @@ async function init(){
    return;
   }
   liberar();
-  // Preenche o que a conta já sabe, mesmo sem unidade vinculada.
-  const data={'#f-nome':profile?.name,'#f-crm':profile?.crm,'#f-rqe':profile?.rqe,'#f-esp':profile?.specialty,'#f-unidade':unit?.name,'#f-empresa':unit?.company};
-  Object.entries(data).forEach(([selector,value])=>{
-   if(!value)return;
-   const el=document.querySelector(selector);if(!el)return;
-   el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
-  });
+  preencher();montarUnidades();
   if(unit)document.querySelector('#f-unidade').readOnly=true;
-  if(!unit){message('Seus dados foram preenchidos. Vincule-se a uma unidade no portal para registrar o acompanhamento.',true);return;}
-  message('Conectado como '+profile.name+'. Esta guia será registrada em '+unit.name+'.');
+  if(!unit){message('Seus dados foram preenchidos. Entre em uma unidade pelo link de convite da sua equipe para registrar o acompanhamento.',true);return;}
+  message('Conectado como '+profile.name+'. Esta guia será registrada em '+unit.name+(unidades.length>1?' (você participa de '+unidades.length+' unidades).':'.'));
  }catch(e){
   // Sem conseguir confirmar a conta, não liberamos o gerador às cegas.
   travar({titulo:'Não foi possível confirmar sua conta',texto:e.message,acao:'Tentar pelo portal',href:'portal.html'});

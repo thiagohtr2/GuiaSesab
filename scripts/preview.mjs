@@ -76,8 +76,16 @@ await db.exec('begin');
 for(const [i,[name]] of people.entries())await db.query('insert into public.gs_accounts(id,email) values($1,$2)',[uid(i+1),`conta${i+1}@exemplo.invalid`]);
 const unitA=(await db.query("insert into public.gs_units(name,company,created_by) values('Hospital Geral Roberto Santos','CEDAB',$1) returning id",[uid(1)])).rows[0].id;
 const unitB=(await db.query("insert into public.gs_units(name,company,created_by) values('Maternidade José Maria de Magalhães Neto','CEDAB',$1) returning id",[uid(1)])).rows[0].id;
-for(const [i,[name,crm,rqe,role,unit]] of people.entries())
- await db.query('insert into public.gs_profiles(id,name,crm,rqe,role,unit_id) values($1,$2,$3,$4,$5,$6)',[uid(i+1),name,crm,rqe,role,unit==='A'?unitA:unit==='B'?unitB:null]);
+for(const [i,[name,crm,rqe,role,unit]] of people.entries()){
+ await db.query('insert into public.gs_profiles(id,name,crm,rqe,role) values($1,$2,$3,$4,$5)',[uid(i+1),name,crm,rqe,role==='master'?'master':'medico']);
+ const casa=unit==='A'?unitA:unit==='B'?unitB:null;
+ if(casa)await db.query('insert into public.gs_memberships(user_id,unit_id,role) values($1,$2,$3)',[uid(i+1),casa,role==='admin'?'admin':'medico']);
+}
+// Quem criou as unidades as administra, e alguém participa das duas, para a
+// prévia mostrar o seletor de unidade e o painel de cada equipe.
+for(const unidade of [unitA,unitB])await db.query("insert into public.gs_memberships(user_id,unit_id,role) values($1,$2,'admin') on conflict do nothing",[uid(1),unidade]);
+await db.query("insert into public.gs_memberships(user_id,unit_id,role) values($1,$2,'medico') on conflict do nothing",[uid(3),unitB]);
+for(const unidade of [unitA,unitB])await db.query('insert into public.gs_unit_invites(unit_id,created_by) values($1,$2) on conflict do nothing',[unidade,uid(1)]);
 await db.query("insert into public.gs_requests(user_id,unit_id) values($1,$2)",[uid(13),unitA]);
 // Cadastros antigos, para que outubro e novembro sejam cobrados; Juliana (12) entrou em novembro.
 await db.query("update public.gs_profiles set created_at=$1::date+interval '5 days' where id<>$2",[lastMonth+'-01',uid(12)]);

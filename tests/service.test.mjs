@@ -29,7 +29,7 @@ test('Netlify Functions service: verified identity, CSRF, server-side unit permi
   assert.equal((await db.query('select role from public.gs_profiles where id=$1',[uid(1)])).rows[0].role,'master','bootstrap uses server-owned UUID, not signup metadata');
   const a=await rpc('gs_create_unit',{p_name:'Unidade A',p_company:'Empresa A'}),b=await rpc('gs_create_unit',{p_name:'Unidade B',p_company:'Empresa B'});
   for(let i=1;i<4;i++){active=identities[i];await request('auth/me');await rpc('gs_save_profile',{p_name:'Teste '+i,p_crm:String(i+1),p_rqe:'',p_specialty:'ANESTESIOLOGIA'});}
-  active=identities[0];for(const [n,unit] of [[2,a],[3,a],[4,b]])await rpc('gs_assign_unit',{p_user:uid(n),p_unit:unit});await rpc('gs_set_role',{p_user:uid(2),p_role:'admin'});
+  active=identities[0];for(const [n,unit] of [[2,a],[3,a],[4,b]])await rpc('gs_assign_unit',{p_user:uid(n),p_unit:unit});await rpc('gs_set_member_role',{p_user:uid(2),p_unit:a,p_role:'admin'});
   await rpc('gs_set_deadline',{p_unit:a,p_reference:'2026-11-01',p_deadline:'2026-11-15'});
   const dashboard=await rpc('gs_dashboard',{p_reference:'2026-11-01'});assert.equal(dashboard.find(r=>r.unit_id===a).deadline,'2026-11-15');
   active=identities[2];await rpc('gs_save_profile',{p_name:'Tentativa',p_crm:'3',p_rqe:'',p_specialty:'ANESTESIOLOGIA',p_role:'master'},400);

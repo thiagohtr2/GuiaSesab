@@ -56,10 +56,17 @@ function situation(r) {
 }
 let chip='all',prevRows=[],printing=null;
 let user=null,profile=null,units=[],months=[],rows=[],requests=[],adminGuides=[],uploads=[],users=[],events=[],batches=[],view='dashboard',authMode='login',loadVersion=0,toastTimer,blobUrls=[],lastUpdated=null;
+/* Vínculo múltiplo: uma pessoa participa de várias unidades e pode administrar
+   algumas delas. O papel vem de cada vínculo, não mais do perfil. */
+let memberships=[],team=[],invite=null;
+// Convite aberto pelo link: entra em vigor assim que houver cadastro.
+let conviteCode=(String(new URLSearchParams(location.search).get('convite')||'').match(/[a-f0-9]{32}/i)||[''])[0].toLowerCase();
 const isMaster=()=>profile?.role==='master';
-const isAdmin=()=>['master','admin'].includes(profile?.role);
+const myMembership=unit=>memberships.find(m=>m.unit_id===unit);
+const myUnits=()=>memberships.map(m=>units.find(u=>u.id===m.unit_id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+const isAdmin=()=>isMaster()||memberships.some(m=>m.role==='admin');
 const selectedUnit=()=>$('#unit-filter').value;
-const canManage=(unit=selectedUnit())=>!!unit && (isMaster()||(profile?.role==='admin'&&profile.unit_id===unit));
+const canManage=(unit=selectedUnit())=>!!unit && (isMaster()||myMembership(unit)?.role==='admin');
 // Só entra na cobrança do mês quem já tinha cadastro até o prazo daquele mês (ou quem gerou guia nele).
 const visibleRows=(list=rows)=>list.filter(r=>r.unit_id&&r.unit_id===selectedUnit()&&(r.guide_id||!r.member_since||!r.deadline||dayOf(r.member_since)<=r.deadline));
 function notify(msg,error=false) { const el=$('#toast');el.textContent=msg;el.hidden=false;el.style.background=error?'#963d32':'';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,6500); }
@@ -129,11 +136,12 @@ function renderTable() {
  $('#table-footer').textContent=`${data.length} de ${plural(all.length,'médico','médicos')} · Referência ${monthName($('#reference').value)} · Atualizado às ${lastUpdated?clock(lastUpdated):'—'} · Horário de Salvador`;
 }
 function renderMine() {
- const r=rows.find(r=>r.user_id===user.id), guide=r&&r.unit_id===profile?.unit_id?r:null;
+ const guide=rows.find(r=>r.user_id===user.id&&r.unit_id===selectedUnit())||null;
  const items=[['Guia gerada',guide?.generated_at],['Anexo assinado',guide?.uploaded_at],['Impressão',guide?.printed_at],['Envio',guide?.sent_at]];
  let html='<div class="progress-steps">'+items.map(([label,value],i)=>`<div class="progress-step ${value?'done':''}"><span class="step-number">${value?'✓':i+1}</span><strong>${label}</strong><small class="muted">${value?esc(stamp(value)):'Aguardando'}</small></div>`).join('')+'</div>';
  if(!profile)html+='<div class="notice">Complete o cadastro na aba Minha conta para vincular suas guias ao portal.</div>';
- else if(!profile.unit_id)html+='<div class="notice">Sua conta ainda não está vinculada a uma unidade. Solicite entrada em Minha conta ou aguarde a definição pela conta master. O gerador continua disponível.</div>';
+ else if(!memberships.length)html+='<div class="notice">Sua conta ainda não participa de nenhuma unidade. Entre pelo link de convite da sua equipe ou solicite acesso em Minha conta.</div>';
+ else if(myUnits().length>1)html+=`<div class="notice">Mostrando ${esc(units.find(u=>u.id===selectedUnit())?.name||'a unidade selecionada')}. Troque de unidade no seletor do Dashboard.</div>`;
  html+=`<section class="panel"><div class="panel-heading"><h2>Guia de ${esc($('#reference').value.split('-').reverse().join('/'))}</h2>${guide?badge(guide):''}</div><div class="panel-body"><p class="muted">Marque os dias no calendário como de costume e gere o PDF. Depois, assine o arquivo completo pelo serviço oficial e anexe-o aqui.</p><div class="row"><a class="button" href="index.html">1. Abrir gerador ↗</a><a class="button" href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer">2. Assinar com gov.br ↗</a><a href="https://validar.iti.gov.br/" target="_blank" rel="noopener noreferrer">Validar assinatura</a></div>`;
  if(guide?.guide_id&&!guide.sent_at)html+=`<form id="upload-form" class="upload-box" style="margin-top:24px"><h3>3. Anexe o PDF original assinado</h3><p class="muted">Inclua todas as páginas do arquivo gerado. Os relatórios serão excluídos apenas da cópia consolidada para impressão. Limite: 15 MB.</p>${guide.uploaded_at?'<p class="notice">Já há um anexo recebido. Substituí-lo reinicia as confirmações de impressão e envio. O original anterior fica preservado no histórico.</p>':''}<label for="signed-file">Arquivo PDF assinado</label><input id="signed-file" type="file" accept="application/pdf,.pdf" required><label class="check"><input id="signed-declaration" type="checkbox" required> Confirmei o médico, o mês e a assinatura deste documento.</label><button class="primary">${guide.uploaded_at?'Substituir anexo':'Anexar guia assinada'}</button><p class="field-hint">O portal registra o recebimento. A assinatura deve ser conferida no serviço oficial de validação.</p></form>`;
  else if(guide?.sent_at)html+='<div class="notice">A entrega desta guia foi concluída. Para corrigir o anexo, solicite a reabertura à administração.</div>';
@@ -145,8 +153,11 @@ function renderMine() {
 function renderAccount() {
  const fields={name:profile?.name||user.user_metadata?.name||'',crm:profile?.crm||'',rqe:profile?.rqe||'',specialty:profile?.specialty||'ANESTESIOLOGIA',cpf:cpfFormatado(profile?.cpf||user.user_metadata?.cpf||'')};
  Object.entries(fields).forEach(([k,v])=>$('#profile-'+k).value=v);
- $('#my-unit').textContent=profile?.unit_id?units.find(u=>u.id===profile.unit_id)?.name||'Unidade vinculada':'Você ainda não tem uma unidade vinculada.';
- $('#request-unit').innerHTML='<option value="">Escolha uma unidade</option>'+units.filter(u=>u.id!==profile?.unit_id).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
+ const minhas=myUnits();
+ $('#my-unit').innerHTML=minhas.length
+  ?minhas.map(u=>`<div class="entry-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.company||'Sem empresa')}${myMembership(u.id)?.role==='admin'?' · você administra esta unidade':''}</small></div>${myMembership(u.id)?.role==='admin'?'<span class="badge success">Administrador</span>':''}</div>`).join('')
+  :'<p class="muted">Você ainda não participa de nenhuma unidade. Use o link de convite da sua equipe.</p>';
+ $('#request-unit').innerHTML='<option value="">Escolha uma unidade</option>'+units.filter(u=>!myMembership(u.id)).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
  $('#my-requests').innerHTML=requests.filter(r=>r.user_id===user.id).map(r=>`<p>Solicitação para ${esc(units.find(u=>u.id===r.unit_id)?.name)} · ${esc(({pending:'aguardando aprovação',approved:'aprovada',rejected:'não aprovada'})[r.status])}<br><small>${esc(stamp(r.created_at))}</small></p>`).join('');
 }
 const names=new Map();
@@ -156,9 +167,23 @@ function renderManage() {
  $('#deadline-form button').disabled=!manageable;$('#merge').disabled=!manageable;
  $('#deadline').value=months.find(m=>m.unit_id===selectedUnit())?.deadline||'';
  $('#admin-guides').innerHTML=!manageable?'<p class="muted">Selecione uma unidade que você administra para gerenciar as guias.</p>':adminGuides.length?adminGuides.map(g=>`<div class="entry-row"><div class="row">${g.current_upload_id?`<input type="checkbox" data-batch-guide="${g.id}" checked aria-label="Incluir guia de ${esc(names.get(g.user_id)||'médico')} no lote">`:''}<div><strong>${esc(names.get(g.user_id)||'Médico')}</strong><small>${g.uploaded_at?'Anexo recebido em '+esc(stamp(g.uploaded_at)):'Ainda sem anexo assinado'}${g.sent_at?' · Envio confirmado em '+esc(stamp(g.sent_at)):''}</small></div></div><div class="entry-actions">${g.current_upload_id?`<button data-action="original" data-id="${g.current_upload_id}">Original assinado →</button>`:''}${g.printed_at&&!g.sent_at?`<button class="primary" data-action="send" data-id="${g.id}">Confirmar envio</button>`:''}${g.sent_at||g.printed_at?`<button data-action="reopen" data-id="${g.id}">Reabrir</button>`:''}</div></div>`).join(''):'<p class="muted">Nenhuma guia gerada nesta referência.</p>';
- const pending=requests.filter(r=>r.status==='pending'&&(isMaster()||r.unit_id===profile.unit_id));
+ /* O link de convite é o caminho normal de entrada na equipe: a pessoa se
+    cadastra por ele e já cai dentro da unidade, sem aprovação. */
+ const unidade=units.find(u=>u.id===selectedUnit());
+ $('#invite-box').innerHTML=!manageable
+  ?'<p class="muted">Selecione uma unidade que você administra para convidar pessoas.</p>'
+  :`<label for="invite-link">Link de convite de ${esc(unidade?.name||'')}</label><div class="row"><input id="invite-link" readonly value="${esc(invite?.unit===selectedUnit()?invite.url:'')}" placeholder="Toque em Mostrar convite"><button data-action="invite-show">${invite?.unit===selectedUnit()?'Atualizar':'Mostrar convite'}</button>${invite?.unit===selectedUnit()?'<button data-action="invite-copy">Copiar</button><button data-action="invite-reset">Gerar outro</button>':''}</div><p class="field-hint">Quem abrir o link se cadastra já dentro desta unidade. Gerar outro link invalida o anterior.</p>`;
+ $('#team').innerHTML=!manageable?'':team.length
+  ?'<p class="field-hint">Equipe atual</p>'+team.map(m=>`<div class="entry-row"><div><strong>${esc(names.get(m.user_id)||'Médico')}</strong><small>${m.role==='admin'?'Administrador':'Médico'} · desde ${esc(stamp(m.created_at))}</small></div><div class="entry-actions">${m.user_id===user.id?'<span class="badge">Você</span>':`<button data-action="member-role" data-id="${m.user_id}" data-role="${m.role==='admin'?'medico':'admin'}">${m.role==='admin'?'Remover admin':'Tornar admin'}</button><button data-action="member-remove" data-id="${m.user_id}">Remover da unidade</button>`}</div></div>`).join('')
+  :'<p class="muted">Ninguém vinculado ainda. Envie o link de convite para a equipe.</p>';
+ const pending=requests.filter(r=>r.status==='pending'&&canManage(r.unit_id));
  $('#requests').innerHTML=pending.length?pending.map(r=>`<div class="entry-row"><div><strong>${esc(names.get(r.user_id)||'Médico')}</strong><small>${esc(units.find(u=>u.id===r.unit_id)?.name)} · ${esc(stamp(r.created_at))}</small></div><div class="entry-actions"><button class="primary" data-action="approve" data-id="${r.id}">Aprovar</button><button data-action="reject" data-id="${r.id}">Recusar</button></div></div>`).join(''):'<p class="muted">Nenhuma solicitação pendente.</p>';
- if(isMaster())$('#users').innerHTML=users.map(u=>`<div class="entry-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email)} · ${esc(u.crm||'CRM não preenchido')} · ${esc(u.role)}</small></div><div class="entry-actions"><label class="sr-only" for="user-unit-${u.id}">Unidade de ${esc(u.name)}</label><select id="user-unit-${u.id}" data-user-unit="${u.id}"><option value="">Sem unidade</option>${units.map(unit=>`<option value="${unit.id}" ${unit.id===u.unit_id?'selected':''}>${esc(unit.name)}</option>`).join('')}</select><button data-action="assign" data-id="${u.id}">Salvar unidade</button>${u.role!=='master'?`<button data-action="role" data-id="${u.id}" data-role="${u.role==='admin'?'medico':'admin'}">${u.role==='admin'?'Remover admin':'Tornar admin'}</button>`:'<span class="badge success">Conta master</span>'}</div></div>`).join('');
+ // Master: vê todas as contas e pode somar unidades a qualquer uma delas.
+ if(isMaster())$('#users').innerHTML=users.map(u=>{
+  const vinculos=(u.units||[]).map(v=>`<span class="badge${v.role==='admin'?' success':''}">${esc(units.find(x=>x.id===v.unit_id)?.name||'Unidade')}${v.role==='admin'?' · admin':''}</span>`).join(' ')||'<span class="badge">Sem unidade</span>';
+  const disponiveis=units.filter(unit=>!(u.units||[]).some(v=>v.unit_id===unit.id));
+  return `<div class="entry-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email)} · ${esc(u.crm||'CREMEB não preenchido')}${u.role==='master'?' · conta master':''}</small><div class="row" style="margin-top:6px">${vinculos}</div></div><div class="entry-actions"><label class="sr-only" for="user-unit-${u.id}">Somar unidade a ${esc(u.name)}</label><select id="user-unit-${u.id}" data-user-unit="${u.id}"><option value="">Somar unidade…</option>${disponiveis.map(unit=>`<option value="${unit.id}">${esc(unit.name)}</option>`).join('')}</select><button data-action="assign" data-id="${u.id}">Vincular</button></div></div>`;
+ }).join('');
  const actions={unit_created:'Unidade criada',unit_assigned:'Vínculo definido pela conta master',request_decided:'Solicitação decidida',role_changed:'Permissão alterada',deadline_changed:'Prazo atualizado',generated:'Guia gerada',signed_file_received:'Anexo assinado recebido',batch_created:'Lote de impressão preparado',print_confirmed:'Impressão confirmada',sent_confirmed:'Envio confirmado',reopened:'Guia reaberta'};
  $('#events').innerHTML=events.length?events.map(e=>`<div class="event">${esc(actions[e.action]||e.action)}<small>${esc(stamp(e.created_at))} · ${esc(names.get(e.actor)||'Administração')}</small></div>`).join(''):'<p class="muted">Nenhuma operação registrada para esta unidade.</p>';
  $$('#batch-result [data-action="print"]').forEach(button=>{if(batches.some(b=>b.id===button.dataset.id&&b.printed_at)){const label=document.createElement('span');label.className='badge success';label.textContent='Impressão confirmada';button.replaceWith(label);}});
@@ -180,24 +205,36 @@ async function load(initial=false) {
   }catch{}
  }
  profile=profiles[0]||null;
- const result=await Promise.all([api.list('gs_units','select=*&order=name.asc'),api.rpc('gs_dashboard',{p_reference:ref()}),api.rpc('gs_dashboard',{p_reference:shiftMonth($('#reference').value,-1)+'-01'}).catch(()=>[]),api.list('gs_requests','select=*&order=created_at.desc&limit=100'),api.list('gs_months','reference=eq.'+ref()+'&select=*')]);
+ // Cadastro feito pelo link: o vínculo com a unidade é o passo seguinte.
+ if(conviteCode&&profile){
+  const codigo=conviteCode;conviteCode='';
+  history.replaceState(null,'',location.pathname+location.search.replace(/[?&]convite=[^&]*/,'').replace(/^&/,'?'));
+  try{await api.rpc('gs_join_by_invite',{p_code:codigo});notify('Você entrou na unidade do convite.');}
+  catch(e){globalMessage(e.message,true);}
+  if(version!==loadVersion)return;
+ }
+ const result=await Promise.all([api.list('gs_units','select=*&order=name.asc'),api.rpc('gs_dashboard',{p_reference:ref()}),api.rpc('gs_dashboard',{p_reference:shiftMonth($('#reference').value,-1)+'-01'}).catch(()=>[]),api.list('gs_requests','select=*&order=created_at.desc&limit=100'),api.list('gs_months','reference=eq.'+ref()+'&select=*'),api.list('gs_memberships','user_id=eq.'+user.id+'&select=*')]);
  if(version!==loadVersion)return;
- [units,rows,prevRows,requests,months]=result;lastUpdated=new Date().toISOString();
+ [units,rows,prevRows,requests,months,memberships]=result;lastUpdated=new Date().toISOString();
  const selected=$('#unit-filter').value;
- // O dashboard mostra sempre uma unidade inteira: a sua; a conta master pode alternar entre todas.
- const allowed=isMaster()?units:units.filter(u=>u.id===profile?.unit_id);
+ // Cada pessoa alterna entre as unidades de que participa; a master, entre todas.
+ const allowed=isMaster()?units:myUnits();
  $('#unit-filter').innerHTML=allowed.length?allowed.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join(''):'<option value="">Sem unidade vinculada</option>';
- $('#unit-filter').value=allowed.some(u=>u.id===selected)?selected:allowed.some(u=>u.id===profile?.unit_id)?profile.unit_id:allowed[0]?.id||'';
+ $('#unit-filter').value=allowed.some(u=>u.id===selected)?selected:allowed[0]?.id||'';
  $('#unit-filter').disabled=allowed.length<2;
  names.clear();rows.forEach(r=>names.set(r.user_id,r.name));
- $('#identity').innerHTML=`<span class="identity">${esc(profile?.name||user.email)}<small>${({master:'Conta master',admin:'Administrador',medico:'Médico'})[profile?.role]||'Complete seu cadastro'}</small></span>`;
+ $('#identity').innerHTML=`<span class="identity">${esc(profile?.name||user.email)}<small>${!profile?'Complete seu cadastro':isMaster()?'Conta master':isAdmin()?'Administrador':'Médico'}</small></span>`;
  $$('.admin-only').forEach(el=>el.hidden=!isAdmin());$$('.master-only').forEach(el=>el.hidden=!isMaster());
  renderDashboard();renderMine();renderAccount();
  if(isAdmin()) {
    const unit=selectedUnit(),reference=ref();
-   const results=await Promise.all([canManage()?api.list('gs_guides',`unit_id=eq.${unit}&reference=eq.${reference}&select=*&order=generated_at.desc`):[],canManage()?api.list('gs_uploads',`unit_id=eq.${unit}&finalized_at=not.is.null&select=*&order=created_at.desc`):[],isMaster()?api.rpc('gs_users'):[],canManage()?api.list('gs_events',`unit_id=eq.${unit}&select=*&order=created_at.desc&limit=50`):[],canManage()?api.list('gs_batches',`unit_id=eq.${unit}&reference=eq.${reference}&select=*&order=created_at.desc&limit=5`):[]]);
+   const results=await Promise.all([canManage()?api.list('gs_guides',`unit_id=eq.${unit}&reference=eq.${reference}&select=*&order=generated_at.desc`):[],canManage()?api.list('gs_uploads',`unit_id=eq.${unit}&finalized_at=not.is.null&select=*&order=created_at.desc`):[],isMaster()?api.rpc('gs_users'):[],canManage()?api.list('gs_events',`unit_id=eq.${unit}&select=*&order=created_at.desc&limit=50`):[],canManage()?api.list('gs_batches',`unit_id=eq.${unit}&reference=eq.${reference}&select=*&order=created_at.desc&limit=5`):[],canManage()?api.list('gs_memberships',`unit_id=eq.${unit}&select=*&order=created_at.asc`):[]]);
    if(version!==loadVersion)return;
-   [adminGuides,uploads,users,events,batches]=results;adminGuides.sort((a,b)=>(names.get(a.user_id)||'').localeCompare(names.get(b.user_id)||'','pt-BR'));renderManage();
+   [adminGuides,uploads,users,events,batches,team]=results;adminGuides.sort((a,b)=>(names.get(a.user_id)||'').localeCompare(names.get(b.user_id)||'','pt-BR'));
+   // Quem acabou de entrar pelo convite ainda não aparece no dashboard do mês.
+   users.forEach(u=>names.set(u.id,u.name));
+   team.sort((a,b)=>(names.get(a.user_id)||'').localeCompare(names.get(b.user_id)||'','pt-BR'));
+   renderManage();
  }
  if(!profile){globalMessage('Bem-vindo! Complete seu cadastro profissional para começar.');setView('account');}
  else if(initial){const requested=new URLSearchParams(location.search).get('view');setView(['dashboard','mine','account','manage'].includes(requested)?requested:'dashboard');}
@@ -337,9 +374,30 @@ $('#profile-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{
  await load();notify('Cadastro atualizado.');
 });};
 [$('#auth-cpf'),$('#profile-cpf')].forEach(input=>input&&mascararCpf(input));
+/* O convite chega como link inteiro no WhatsApp; aceitar só o código faria a
+   pessoa ter de editar o texto colado. */
+const codigoDoTexto=texto=>(String(texto||'').match(/[a-f0-9]{32}/i)||[''])[0].toLowerCase();
+const linkConvite=codigo=>location.origin+location.pathname.replace(/[^/]*$/,'portal.html')+'?convite='+codigo;
+async function copiar(texto){
+ try{await navigator.clipboard.writeText(texto);notify('Link copiado.');}
+ catch{const campo=$('#invite-link');campo.select();notify('Toque e segure no link para copiar.');}
+}
+$('#join-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{
+ const codigo=codigoDoTexto($('#join-code').value);
+ if(!codigo)throw new Error('Cole o link de convite inteiro, como foi recebido.');
+ const unidade=await api.rpc('gs_join_by_invite',{p_code:codigo});
+ $('#join-code').value='';await load();
+ notify('Você entrou em '+(units.find(u=>u.id===unidade)?.name||'nova unidade')+'.');
+});};
 $('#request-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_request_unit',{p_unit:$('#request-unit').value});await load();notify('Solicitação enviada à administração.');});};
 $('#password-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{if($('#new-password').value!==$('#repeat-password').value)throw new Error('As senhas precisam ser iguais.');await api.changePassword($('#new-password').value);e.target.reset();notify('Senha alterada.');});};
-$('#unit-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_create_unit',{p_name:$('#unit-name').value.trim(),p_company:$('#unit-company').value.trim()});e.target.reset();await load();notify('Unidade criada.');});};
+$('#unit-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{
+ const criada=await api.rpc('gs_create_unit',{p_name:$('#unit-name').value.trim(),p_company:$('#unit-company').value.trim()});
+ e.target.reset();await load();
+ // Quem cria a unidade já cai na administração dela, com o convite à mão.
+ $('#unit-filter').value=criada;setView('manage');await load();
+ notify('Unidade criada. Mostre o convite e envie à equipe.');
+});};
 $('#deadline-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_set_deadline',{p_unit:selectedUnit(),p_reference:ref(),p_deadline:$('#deadline').value});await load();notify('Prazo atualizado para esta referência.');});};
 $('#merge').onclick=()=>busy($('#merge'),merge);
 $('#app').addEventListener('click',e=>{
@@ -354,8 +412,12 @@ $('#app').addEventListener('click',e=>{
   if(action==='send') {const g=adminGuides.find(g=>g.id===id);if(!await confirmAction('Confirmar envio?','Confirme que a guia impressa foi efetivamente entregue/enviada ao destino.'))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:g.current_upload_id});}
   if(action==='reopen') {if(!await confirmAction('Reabrir guia?','As confirmações de impressão e envio serão removidas. O anexo continua preservado e o médico poderá substituí-lo. A operação ficará no histórico.'))return;await api.rpc('gs_reopen',{p_guide:id});}
   if(action==='approve'||action==='reject')await api.rpc('gs_decide_request',{p_id:id,p_approve:action==='approve'});
-  if(action==='assign'){const unit=$(`[data-user-unit="${id}"]`).value;if(!await confirmAction('Alterar unidade?','As guias anteriores continuam no histórico da unidade original. As próximas serão vinculadas à unidade escolhida.'))return;await api.rpc('gs_assign_unit',{p_user:id,p_unit:unit||null});}
-  if(action==='role'){if(!await confirmAction('Alterar permissão?','Essa alteração define se a conta pode administrar sua unidade, acessar os anexos e confirmar impressão e envio.'))return;await api.rpc('gs_set_role',{p_user:id,p_role:b.dataset.role});}
+  if(action==='assign'){const unit=$(`[data-user-unit="${id}"]`).value;if(!unit)return notify('Escolha a unidade antes de vincular.',true);await api.rpc('gs_assign_unit',{p_user:id,p_unit:unit});}
+  if(action==='member-role'){if(!await confirmAction('Alterar permissão?','Administradores da unidade veem os anexos de todos, definem o prazo e confirmam impressão e envio.'))return;await api.rpc('gs_set_member_role',{p_user:id,p_unit:selectedUnit(),p_role:b.dataset.role});}
+  if(action==='member-remove'){if(!await confirmAction('Remover da unidade?','As guias já entregues continuam no histórico da unidade. A pessoa deixa de gerar novas guias por aqui.'))return;await api.rpc('gs_remove_member',{p_user:id,p_unit:selectedUnit()});}
+  if(action==='invite-show'){invite={unit:selectedUnit(),url:linkConvite(await api.rpc('gs_invite_code',{p_unit:selectedUnit()}))};renderManage();return;}
+  if(action==='invite-copy'){await copiar($('#invite-link').value);return;}
+  if(action==='invite-reset'){if(!await confirmAction('Gerar outro link?','O link atual deixa de funcionar. Quem já entrou continua na unidade.'))return;invite={unit:selectedUnit(),url:linkConvite(await api.rpc('gs_reset_invite',{p_unit:selectedUnit()}))};renderManage();notify('Link novo gerado. Envie-o à equipe.');return;}
   await load();notify('Alteração registrada.');
  });
 });
@@ -367,7 +429,15 @@ async function init() {
   // Sessão por cookie: confirma antes de mostrar a tela de login.
   if(!api.getSession()){try{await api.currentUser();}catch{}}
   if(api.getSession()) {user=await api.currentUser();await enterApp();if(recovery){setView('account');$('#new-password').focus();globalMessage('Defina sua nova senha abaixo.');}}
-  else{$('#loading').hidden=true;$('#auth').hidden=false;if(new URLSearchParams(location.search).has('cadastro'))changeAuth('signup');}
+  else{
+   $('#loading').hidden=true;$('#auth').hidden=false;
+   const params=new URLSearchParams(location.search);
+   if(params.has('cadastro')||conviteCode)changeAuth('signup');
+   if(conviteCode)api.inviteUnit(conviteCode).then(r=>{
+    if(!r.unit)return;
+    $('#auth-copy').textContent='Você entrará em '+r.unit.unit_name+'.';$('#auth-copy').hidden=false;
+   }).catch(()=>{});
+  }
  } catch(e) {api.saveSession(null);$('#loading').hidden=true;$('#auth').hidden=false;$('#app').hidden=true;$('#auth-message').textContent=e.message;$('#auth-message').className='error';}
 }
 setInterval(()=>{if(user&&view==='dashboard'&&!document.hidden&&!$('#refresh').disabled)busy($('#refresh'),()=>load());},60000);

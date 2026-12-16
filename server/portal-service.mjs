@@ -11,6 +11,8 @@ const text=(v,max=180)=>{if(typeof v!=='string'||v.length>max)fail(400,'Texto in
 const integer=(v,min,max)=>{if(!Number.isInteger(v)||v<min||v>max)fail(400,'Número inválido.');return v;};
 const nullableUuid=v=>v===null?null:uuid(v);
 const bool=v=>{if(typeof v!=='boolean')fail(400,'Valor inválido.');return v;};
+// Código de convite: 32 hexadecimais, o uuid da unidade sem os hifens.
+const inviteCode=v=>{if(typeof v!=='string'||!/^[a-f0-9]{32}$/.test(v))fail(400,'Convite inválido.');return v;};
 const hash=bytes=>createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
 /* CPF: guardamos só dígitos e conferimos os dois verificadores, para que um
    número digitado errado não vire um login que nunca encontra a conta. */
@@ -37,7 +39,10 @@ const publicUser=u=>u?{id:u.id,email:u.email||'',user_metadata:{name:u.name||u.u
 const RPC={
  gs_save_profile:[['p_name',v=>text(v,120)],['p_crm',v=>text(v,40)],['p_rqe',v=>text(v,40)],['p_specialty',v=>text(v,80)],['p_cpf',v=>cpf(v)]],
  gs_create_unit:[['p_name',v=>text(v,160)],['p_company',v=>text(v,80)]],
- gs_request_unit:[['p_unit',uuid]],gs_assign_unit:[['p_user',uuid],['p_unit',nullableUuid]],
+ gs_request_unit:[['p_unit',uuid]],gs_assign_unit:[['p_user',uuid],['p_unit',uuid]],
+ gs_remove_member:[['p_user',uuid],['p_unit',uuid]],
+ gs_set_member_role:[['p_user',uuid],['p_unit',uuid],['p_role',v=>text(v,12)]],
+ gs_invite_code:[['p_unit',uuid]],gs_reset_invite:[['p_unit',uuid]],gs_join_by_invite:[['p_code',inviteCode]],
  gs_decide_request:[['p_id',uuid],['p_approve',bool]],gs_set_role:[['p_user',uuid],['p_role',v=>text(v,12)]],
  gs_set_deadline:[['p_unit',uuid],['p_reference',reference],['p_deadline',date]],
  gs_register_generation:[['p_unit',uuid],['p_reference',reference],['p_guide_pages',v=>integer(v,1,6)],['p_total_pages',v=>integer(v,1,30)]],
@@ -55,12 +60,15 @@ export async function runRpc(client,name,body){
  return ['gs_dashboard','gs_users'].includes(name)?result.rows.map(r=>r.row):result.rows[0]?.value??null;
 }
 const conditions={
- gs_profiles:'(id=public.gs_actor() or public.gs_can_manage(unit_id))',gs_units:'true',gs_months:'true',
+ // A consulta roda com a tabela apelidada de t; daí o t.id no lugar do nome.
+ gs_profiles:'(t.id=public.gs_actor() or exists(select 1 from public.gs_memberships ms where ms.user_id=t.id and public.gs_can_manage(ms.unit_id)))',
+ gs_units:'true',gs_months:'true',
+ gs_memberships:'(user_id=public.gs_actor() or public.gs_can_manage(unit_id))',
  gs_requests:'(user_id=public.gs_actor() or public.gs_can_manage(unit_id))',
  gs_guides:'(user_id=public.gs_actor() or public.gs_can_manage(unit_id))',gs_uploads:'(user_id=public.gs_actor() or public.gs_can_manage(unit_id))',
  gs_batches:'public.gs_can_manage(unit_id)',gs_events:'(actor=public.gs_actor() or public.gs_can_manage(unit_id) or public.gs_is_master())'
 };
-const fields={gs_profiles:['id','unit_id'],gs_units:['id'],gs_months:['unit_id','reference'],gs_requests:['id','user_id','unit_id','status'],gs_guides:['id','unit_id','user_id','reference'],gs_uploads:['id','unit_id','guide_id','finalized_at'],gs_batches:['id','unit_id','reference'],gs_events:['unit_id']};
+const fields={gs_profiles:['id'],gs_memberships:['user_id','unit_id','role'],gs_units:['id'],gs_months:['unit_id','reference'],gs_requests:['id','user_id','unit_id','status'],gs_guides:['id','unit_id','user_id','reference'],gs_uploads:['id','unit_id','guide_id','finalized_at'],gs_batches:['id','unit_id','reference'],gs_events:['unit_id']};
 export async function readData(client,table,params){
  if(!conditions[table])fail(404,'Dados indisponíveis.');
  const clauses=[conditions[table]],values=[];let order='',limit=2000;
@@ -89,11 +97,12 @@ export async function readData(client,table,params){
  return (await client.query(`select to_jsonb(t) as row from public.${table} t where ${clauses.join(' and ')}${order} limit $${values.length}`,values)).rows.map(r=>r.row);
 }
 async function uploadIntent(client,id,write=false){
- const {rows}=await client.query(`select u.*,g.revision as current_revision,g.sent_at,p.unit_id as active_unit
- from public.gs_uploads u join public.gs_guides g on g.id=u.guide_id join public.gs_profiles p on p.id=u.user_id
+ // O vínculo com a unidade pode ter sido desfeito entre reservar e enviar.
+ const {rows}=await client.query(`select u.*,g.revision as current_revision,g.sent_at,public.gs_is_member(u.unit_id) as still_member
+ from public.gs_uploads u join public.gs_guides g on g.id=u.guide_id
  where u.id=$1 and u.user_id=public.gs_actor()${write?' for update of u':''}`,[uuid(id)]);
  const u=rows[0];if(!u)fail(404,'Anexo indisponível.');
- if(u.finalized_at||u.sent_at||u.revision!==u.current_revision||u.unit_id!==u.active_unit||Date.now()-new Date(u.created_at).getTime()>86400000)fail(409,'Este envio expirou ou a guia mudou. Selecione o arquivo novamente.');
+ if(u.finalized_at||u.sent_at||u.revision!==u.current_revision||!u.still_member||Date.now()-new Date(u.created_at).getTime()>86400000)fail(409,'Este envio expirou ou a guia mudou. Selecione o arquivo novamente.');
  return u;
 }
 export async function storeChunk({transaction,user,store,id,index,bytes}){
@@ -172,7 +181,7 @@ export function errorResponse(error){
  console.error('GuiaSesab API failure',{code:typeof error.code==='string'?error.code:'UNEXPECTED',type:error.name||'Error'});
  return Response.json({message:'O serviço está indisponível. Tente novamente em alguns instantes.'},{status:503,headers:{'Cache-Control':'no-store'}});
 }
-export function createHandler({identity,transaction,getStore,lookupCpf}){
+export function createHandler({identity,transaction,getStore,lookupCpf,lookupInvite}){
  /* A busca CPF → e-mail roda antes da autenticação, então não passa pela
     transação com ator. Sem ela, o login por CPF fica indisponível. */
  const resolveCpf=async documento=>{
@@ -186,6 +195,14 @@ export function createHandler({identity,transaction,getStore,lookupCpf}){
    if(!['GET','POST'].includes(req.method))fail(405,'Método indisponível.');
    if(req.method==='POST')identity.verifyRequestOrigin(req);
    const respond=data=>Response.json(data,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+   /* Quem abre o link de convite ainda não tem conta: esta rota devolve apenas
+      o nome da unidade, para a tela de cadastro dizer onde a pessoa vai entrar.
+      O código tem 32 caracteres aleatórios, então não é adivinhável. */
+   if(path==='auth/invite'&&req.method==='GET'){
+    const code=inviteCode(url.searchParams.get('code')||'');
+    const unidade=lookupInvite?await lookupInvite(code).catch(()=>null):null;
+    return respond({unit:unidade||null});
+   }
    if(path.startsWith('auth/')&&path!=='auth/password'&&req.method==='POST'){
     const body=await jsonBody(req),action=path.slice(5);
     if(['login','signup','recover'].includes(action)){

@@ -27,9 +27,19 @@ O campo de entrada aceita e-mail ou CPF. O CPF vira e-mail **antes** de autentic
 
 CPF inexistente e senha errada devolvem a **mesma** mensagem (`E-mail, CPF ou senha incorretos.`): sem isso, o formulário viraria uma forma de descobrir quais CPFs estão cadastrados. Ao mexer nessa parte, mantenha as mensagens idênticas — `tests/cpf.test.mjs` cobre isso.
 
+## Unidades, equipe e convite
+
+Uma pessoa participa de **várias unidades** (tabela `gs_memberships`), e o papel de administrador é **por unidade** — `gs_profiles.role` guarda apenas o alcance global (`master`). A coluna `gs_profiles.unit_id` foi removida na migração `202612160004`: autorizar por ela de novo quebraria o vínculo múltiplo.
+
+- Qualquer conta com cadastro completo cria uma unidade em **Minha conta** e vira a administradora dela.
+- Cada unidade tem um **link de convite** (`portal.html?convite=<32 hex>`), guardado em `gs_unit_invites`, uma tabela à parte porque qualquer conta autenticada lê `gs_units`. Quem se cadastra pelo link entra direto na unidade, sem aprovação; `gs_reset_invite` troca o código e derruba o link anterior.
+- `auth/invite` é a única rota pré-autenticação além de login/cadastro: devolve só o nome da unidade, para a tela de cadastro dizer onde a pessoa vai entrar.
+- A administração da unidade promove, rebaixa e remove membros. A unidade nunca fica sem administrador, e ninguém se remove da unidade que administra.
+- No gerador, quem tem mais de uma unidade escolhe em uma lista; a escolha fica no `localStorage` e define a unidade da guia.
+
 ## Dashboard
 
-Mostra sempre **todos os médicos cadastrados na unidade** no mês escolhido (‹ › para trocar de mês). A conta master alterna entre unidades; as demais veem a própria.
+Mostra sempre **todos os médicos vinculados à unidade** no mês escolhido (‹ › para trocar de mês). Cada pessoa alterna entre as unidades de que participa; a conta master, entre todas.
 
 - Colunas: médico (CRM/RQE), situação, datas de emissão, entrega (PDF assinado anexado), impressão e envio, folhas e ação.
 - Situações: **Pendente** (com dias até o prazo), **Em atraso** (prazo vencido sem guia assinada), **Esperando impressão**, **Impressa** (falta confirmar envio) e **Concluída**. Entregas fora do prazo ficam marcadas com os dias de atraso.
@@ -52,7 +62,7 @@ Mostra sempre **todos os médicos cadastrados na unidade** no mês escolhido (�
 
 Médico gera a guia → assina **o arquivo completo** pelo gov.br → anexa o original → admin confere assinatura e prepara cópia consolidada → imprime e confirma impressão → entrega e confirma envio. O portal registra o recebimento do anexo; não valida criptograficamente a assinatura nem transmite o arquivo à SESAB.
 
-O painel de nomes, etapas e datas fica visível para todas as contas autenticadas. PDFs e informações de conta são restritos ao titular, à administração da unidade e ao master. As permissões são verificadas no PostgreSQL, não apenas na interface. Somente o master promove/rebaixa administradores ou transfere pessoas diretamente entre unidades. Não existe impersonação.
+O painel mostra apenas as unidades de que a conta participa (o master vê todas). PDFs e informações de conta são restritos ao titular, à administração daquela unidade e ao master. As permissões são verificadas no PostgreSQL, não apenas na interface. Quem administra uma unidade gerencia só a equipe dela. Não existe impersonação.
 
 Cada original é preservado, sem regravação, com SHA-256 e caminho imutável. O consolidado contém apenas as primeiras N folhas oficiais de cada PDF, sendo N o número de semanas registrado na geração. Exclui todas as páginas seguintes de relatório. A cópia consolidada **não conserva a validade digital das assinaturas dos originais**. O original deve manter a ordem das páginas do arquivo gerado.
 

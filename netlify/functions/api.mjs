@@ -18,5 +18,10 @@ async function lookupCpf(digits){
  const result=await getPool().query('select public.gs_email_for_cpf($1) as email',[digits]);
  return result.rows[0]?.email||'';
 }
-export default createHandler({identity,transaction,lookupCpf,getStore:()=>getStore({name:'guiasesab-signed',consistency:'strong'})});
+// Convite: a tela de cadastro mostra o nome da unidade antes de existir conta.
+async function lookupInvite(code){
+ const result=await getPool().query('select unit_id,unit_name from public.gs_unit_of_invite($1)',[code]);
+ return result.rows[0]||null;
+}
+export default createHandler({identity,transaction,lookupCpf,lookupInvite,getStore:()=>getStore({name:'guiasesab-signed',consistency:'strong'})});
 export const config={path:'/api/*'};

@@ -22,6 +22,8 @@ export async function signIn(identifier,password){const result=await request('au
 export async function signUp(email,password,dados){const result=await request('auth/signup',{method:'POST',body:{email,password,...dados}});saveSession(result);return result;}
 export async function signOut(){try{await request('auth/logout',{method:'POST',body:{}});}finally{session=null;}}
 export const recover=email=>request('auth/recover',{method:'POST',body:{email}});
+// Convite: mostra o nome da unidade na tela de cadastro, antes de existir conta.
+export const inviteUnit=code=>request('auth/invite?code='+encodeURIComponent(code));
 export async function changePassword(password){
  const result=await request(pendingRecovery?'auth/reset':'auth/password',{method:'POST',body:pendingRecovery?{token:pendingRecovery,password}:{password}});
  pendingRecovery=null;saveSession(result);return result;
