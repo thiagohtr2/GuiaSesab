@@ -254,3 +254,19 @@ body.gs-wizard{
  .gs-wizard .day{height:clamp(29px,4.9dvh,46px)}
 }
 @media(max-width:760px){.gs-wizard .semanas{margin-top:3px;padding:4px 8px}.gs-wizard .legend{margin-top:3px}}
+
+/* ===== Trava de acesso ======================================================
+   O gerador fica oculto até sabermos se há conta. Enquanto isso, nada pisca:
+   o conteúdo só aparece com a classe .ready no body. */
+body:not(.ready) #generator-header,body:not(.ready) #generator-main,body:not(.ready) #generator-bar{display:none}
+.gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);z-index:40}
+.gate[hidden]{display:none}
+.gate-card{width:min(420px,100%);background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:28px 24px;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+.gate-card .generator-brand{justify-content:center;margin-bottom:18px}
+.gate-card h1{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 8px}
+.gate-card p{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+/* O botão da trava é um link: precisa vestir a aparência do botão sozinho. */
+.gate-card .primary{display:block;text-decoration:none;text-align:center;line-height:46px;padding:0;border-radius:3px;border:1px solid var(--pine);background:var(--pine);color:#fff;font-weight:500;font-size:15px}
+.gate-card .primary:hover{filter:brightness(1.08)}
+.gate-card .text-button{display:inline-block;margin-top:14px;color:var(--muted);font-size:13.5px}
+@media(max-width:760px){.gate-card{padding:22px 18px}.gate-card h1{font-size:19px}}

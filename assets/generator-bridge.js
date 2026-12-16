@@ -9,10 +9,36 @@ async function context(){
  const user=await api.currentUser();profile=(await api.list('gs_profiles','id=eq.'+user.id+'&select=*'))[0];
  unit=profile?.unit_id?(await api.list('gs_units','id=eq.'+profile.unit_id+'&select=*'))[0]:null;
 }
+/* Gerar guia agora exige conta: os dados do carimbo vêm do cadastro e a geração
+   fica registrada no portal. Quem não está logado vê só a trava. */
+function liberar(){document.body.classList.add('ready');document.querySelector('#gate').hidden=true;}
+function travar({titulo,texto,acao,href,alternativa,alternativaHref}){
+ const gate=document.querySelector('#gate');
+ document.querySelector('#gate-title').textContent=titulo;
+ document.querySelector('#gate-copy').textContent=texto;
+ const principal=document.querySelector('#gate-primary');principal.textContent=acao;principal.href=href;
+ const secundaria=document.querySelector('#gate-secondary');
+ secundaria.hidden=!alternativa;
+ if(alternativa){secundaria.textContent=alternativa;secundaria.href=alternativaHref;}
+ gate.hidden=false;
+}
 async function init(){
- if(!api.getSession()){message('Já faz parte da equipe? Entre para registrar suas guias e anexar o PDF assinado.');return;}
+ if(!api.getSession()){
+  try{await api.currentUser();}catch{}
+ }
+ if(!api.getSession()){
+  travar({titulo:'Entre para gerar sua guia',texto:'Nome, CPF, CREMEB e especialidade vêm do seu cadastro e já saem preenchidos na guia.',
+   acao:'Criar minha conta',href:'portal.html?cadastro=1',alternativa:'Já tenho conta · Entrar',alternativaHref:'portal.html'});
+  return;
+ }
  try{
   await context();
+  if(!profile){
+   travar({titulo:'Complete seu cadastro',texto:'Falta o nome completo, o CPF e o CREMEB. Eles são impressos na guia.',
+    acao:'Completar cadastro',href:'portal.html?view=account'});
+   return;
+  }
+  liberar();
   // Preenche o que a conta já sabe, mesmo sem unidade vinculada.
   const data={'#f-nome':profile?.name,'#f-crm':profile?.crm,'#f-rqe':profile?.rqe,'#f-esp':profile?.specialty,'#f-unidade':unit?.name,'#f-empresa':unit?.company};
   Object.entries(data).forEach(([selector,value])=>{
@@ -21,13 +47,16 @@ async function init(){
    el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
   });
   if(unit)document.querySelector('#f-unidade').readOnly=true;
-  if(!profile){message('Complete seu cadastro no portal para registrar suas guias.',true);return;}
   if(!unit){message('Seus dados foram preenchidos. Vincule-se a uma unidade no portal para registrar o acompanhamento.',true);return;}
   message('Conectado como '+profile.name+'. Esta guia será registrada em '+unit.name+'.');
- }catch(e){message(e.message,true);}
+ }catch(e){
+  // Sem conseguir confirmar a conta, não liberamos o gerador às cegas.
+  travar({titulo:'Não foi possível confirmar sua conta',texto:e.message,acao:'Tentar pelo portal',href:'portal.html'});
+ }
 }
 window.gsBeforeGenerate=async()=>{
- if(!profile||!unit)return true;
+ if(!profile){message('Entre na sua conta para gerar a guia.',true);return false;}
+ if(!unit)return true;
  try{
   const reference=document.querySelector('#f-ano').value+'-'+String(Number(document.querySelector('#f-mes').value)+1).padStart(2,'0')+'-01';
   const guides=await api.list('gs_guides',`user_id=eq.${profile.id}&unit_id=eq.${unit.id}&reference=eq.${reference}&select=id,current_upload_id,sent_at`);

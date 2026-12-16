@@ -6,6 +6,26 @@ const tz='America/Bahia';
 const nowDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const stamp=v=>v ? new Intl.DateTimeFormat('pt-BR',{timeZone:tz,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(v)) : '';
 const dateOnly=v=>v ? v.split('-').reverse().join('/') : '';
+/* CPF: a tela mostra formatado, a API recebe só os dígitos. Conferimos os dois
+   verificadores aqui para avisar o erro antes de enviar o formulário. */
+const cpfDigitos=v=>String(v??'').replace(/\D/g,'').slice(0,11);
+const cpfFormatado=v=>{const d=cpfDigitos(v);return d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):d;};
+function cpfValido(v){
+ const d=cpfDigitos(v);
+ if(d.length!==11||/^(\d)\1{10}$/.test(d))return false;
+ for(const tamanho of [9,10]){
+  let soma=0;
+  for(let i=0;i<tamanho;i++)soma+=Number(d[i])*(tamanho+1-i);
+  if((soma*10)%11%10!==Number(d[tamanho]))return false;
+ }
+ return true;
+}
+function mascararCpf(input){
+ input.addEventListener('input',()=>{
+  const digitos=cpfDigitos(input.value);
+  input.value=digitos.length>9?cpfFormatado(digitos):digitos.replace(/(\d{3})(\d{1,3})?(\d{1,3})?/,(_,a,b,c)=>[a,b,c].filter(Boolean).join('.'));
+ });
+}
 const ref=()=>$('#reference').value+'-01';
 const DAY=86400000;
 const dayOf=v=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
@@ -123,7 +143,7 @@ function renderMine() {
  $('#upload-form')?.addEventListener('submit',e=>{e.preventDefault();busy(e.submitter,()=>uploadSigned(guide));});
 }
 function renderAccount() {
- const fields={name:profile?.name||user.user_metadata?.name||'',crm:profile?.crm||'',rqe:profile?.rqe||'',specialty:profile?.specialty||'ANESTESIOLOGIA'};
+ const fields={name:profile?.name||user.user_metadata?.name||'',crm:profile?.crm||'',rqe:profile?.rqe||'',specialty:profile?.specialty||'ANESTESIOLOGIA',cpf:cpfFormatado(profile?.cpf||user.user_metadata?.cpf||'')};
  Object.entries(fields).forEach(([k,v])=>$('#profile-'+k).value=v);
  $('#my-unit').textContent=profile?.unit_id?units.find(u=>u.id===profile.unit_id)?.name||'Unidade vinculada':'Você ainda não tem uma unidade vinculada.';
  $('#request-unit').innerHTML='<option value="">Escolha uma unidade</option>'+units.filter(u=>u.id!==profile?.unit_id).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
@@ -154,7 +174,7 @@ async function load(initial=false) {
  // Primeiro acesso: o que foi digitado no cadastro vira o perfil, para a guia já sair preenchida.
  if(!profiles[0]&&(user.user_metadata?.name||'').trim().length>=2){
   try{
-   await api.rpc('gs_save_profile',{p_name:user.user_metadata.name.trim(),p_crm:(user.user_metadata.crm||'').trim(),p_rqe:(user.user_metadata.rqe||'').trim(),p_specialty:'ANESTESIOLOGIA'});
+   await api.rpc('gs_save_profile',{p_name:user.user_metadata.name.trim(),p_crm:(user.user_metadata.crm||'').trim(),p_rqe:(user.user_metadata.rqe||'').trim(),p_specialty:(user.user_metadata.specialty||'').trim()||'ANESTESIOLOGIA',p_cpf:cpfDigitos(user.user_metadata.cpf||'')});
    profiles=await api.list('gs_profiles','id=eq.'+user.id+'&select=*');
    if(version!==loadVersion)return;
   }catch{}
@@ -252,7 +272,12 @@ function changeAuth(mode) {
  const copy={reset:'Use 8 caracteres ou mais.',forgot:'Enviaremos um link por e-mail.'}[mode]||'';
  $('#auth-copy').textContent=copy;$('#auth-copy').hidden=!copy;
  $('#signup-name').hidden=mode!=='signup';$('#auth-name').required=mode==='signup';
- $('#signup-pro').hidden=mode!=='signup';$('#auth-crm').required=mode==='signup';
+ $('#signup-pro').hidden=mode!=='signup';$('#auth-crm').required=mode==='signup';$('#auth-cpf').required=mode==='signup';
+ // Só no login o campo aceita CPF; nas outras abas ele volta a ser e-mail.
+ const porCpf=mode==='login';
+ $('#auth-email').type=porCpf?'text':'email';
+ $('#auth-email').inputMode=porCpf?'text':'email';
+ $('#auth-email-label').textContent=porCpf?'E-mail ou CPF':'E-mail';
  $('#auth-password').hidden=mode==='forgot';$('label[for="auth-password"]').hidden=mode==='forgot';$('#auth-password').required=mode!=='forgot';$('#auth-password').autocomplete=mode==='signup'?'new-password':'current-password';$('#auth-password').minLength=mode==='signup'||resetting?8:1;$('#auth-password').autocomplete=mode==='signup'||resetting?'new-password':'current-password';$('label[for="auth-password"]').textContent=resetting?'Nova senha':'Senha';
  $('#password-help').hidden=mode!=='signup';$('#auth-submit').textContent=mode==='reset'?'Salvar nova senha':mode==='signup'?'Criar minha conta →':mode==='forgot'?'Enviar link de recuperação':'Entrar na minha conta →';
  $('#forgot').hidden=mode==='forgot'||resetting||mode==='signup';$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===mode));
@@ -268,7 +293,11 @@ $('#auth-form').addEventListener('submit',async e=>{
   if(authMode==='reset'){if(password!==$('#auth-password-confirm').value)throw new Error('As senhas precisam ser iguais.');await api.changePassword(password);user=await api.currentUser();$('#auth-password').value='';$('#auth-password-confirm').value='';await enterApp();return;}
   if(authMode==='forgot'){await api.recover(email);$('#auth-message').textContent='Se houver uma conta com este e-mail, você receberá o link de recuperação.';return;}
   if(authMode==='signup') {
-   const result=await api.signUp(email,password,$('#auth-name').value.trim(),$('#auth-crm').value.trim(),$('#auth-rqe').value.trim());
+   if(!cpfValido($('#auth-cpf').value))throw new Error('CPF inválido. Confira os números digitados.');
+   const result=await api.signUp(email,password,{
+    name:$('#auth-name').value.trim(),crm:$('#auth-crm').value.trim(),rqe:$('#auth-rqe').value.trim(),
+    specialty:$('#auth-specialty').value.trim(),cpf:cpfDigitos($('#auth-cpf').value)
+   });
    if(!result.user){$('#auth-message').textContent='Confirme o cadastro pelo link enviado ao seu e-mail.';return;}
    api.saveSession(result);
   }else await api.signIn(email,password);
@@ -302,7 +331,12 @@ function setTv(on) {
 $('#tv-mode').onclick=()=>setTv(true);$('#tv-exit').onclick=()=>setTv(false);
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('tv-mode'))setTv(false);});
 if(new URLSearchParams(location.search).has('painel'))setTv(true);
-$('#profile-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_save_profile',{p_name:$('#profile-name').value.trim(),p_crm:$('#profile-crm').value.trim(),p_rqe:$('#profile-rqe').value.trim(),p_specialty:$('#profile-specialty').value.trim()});await load();notify('Cadastro atualizado.');});};
+$('#profile-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{
+ if(!cpfValido($('#profile-cpf').value))throw new Error('CPF inválido. Confira os números digitados.');
+ await api.rpc('gs_save_profile',{p_name:$('#profile-name').value.trim(),p_crm:$('#profile-crm').value.trim(),p_rqe:$('#profile-rqe').value.trim(),p_specialty:$('#profile-specialty').value.trim(),p_cpf:cpfDigitos($('#profile-cpf').value)});
+ await load();notify('Cadastro atualizado.');
+});};
+[$('#auth-cpf'),$('#profile-cpf')].forEach(input=>input&&mascararCpf(input));
 $('#request-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_request_unit',{p_unit:$('#request-unit').value});await load();notify('Solicitação enviada à administração.');});};
 $('#password-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{if($('#new-password').value!==$('#repeat-password').value)throw new Error('As senhas precisam ser iguais.');await api.changePassword($('#new-password').value);e.target.reset();notify('Senha alterada.');});};
 $('#unit-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await api.rpc('gs_create_unit',{p_name:$('#unit-name').value.trim(),p_company:$('#unit-company').value.trim()});e.target.reset();await load();notify('Unidade criada.');});};
@@ -330,8 +364,10 @@ async function init() {
  try {
   const recovery=await api.authCallback();
   if(recovery){$('#loading').hidden=true;$('#auth').hidden=false;changeAuth('reset');return;}
+  // Sessão por cookie: confirma antes de mostrar a tela de login.
+  if(!api.getSession()){try{await api.currentUser();}catch{}}
   if(api.getSession()) {user=await api.currentUser();await enterApp();if(recovery){setView('account');$('#new-password').focus();globalMessage('Defina sua nova senha abaixo.');}}
-  else{$('#loading').hidden=true;$('#auth').hidden=false;}
+  else{$('#loading').hidden=true;$('#auth').hidden=false;if(new URLSearchParams(location.search).has('cadastro'))changeAuth('signup');}
  } catch(e) {api.saveSession(null);$('#loading').hidden=true;$('#auth').hidden=false;$('#app').hidden=true;$('#auth-message').textContent=e.message;$('#auth-message').className='error';}
 }
 setInterval(()=>{if(user&&view==='dashboard'&&!document.hidden&&!$('#refresh').disabled)busy($('#refresh'),()=>load());},60000);

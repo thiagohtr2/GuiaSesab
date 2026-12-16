@@ -15,7 +15,17 @@ O PDF é baixado como `MM-AAAA_Guia_Hospital_NomeCompleto.pdf` (`nomeArq`, em `i
 Nenhuma página rola: `html` e `body` ficam presos em `100dvh` e a rolagem vive dentro da área de conteúdo de cada tela. No celular a navegação vira barra inferior fixa, a ação de gerar sobe para a barra superior, os indicadores do dashboard dão lugar aos chips (que trazem os mesmos números e ainda filtram) e só a lista da equipe rola, por dentro da própria caixa. Cada área mantém `overflow:auto` como válvula de segurança, para que nada fique inalcançável em telas muito baixas.
 
 Ao mexer no layout, verifique com um gesto real (`mouse.wheel`), não com `scrollHeight`: `overflow:hidden` bloqueia o usuário mas permite rolagem programática, então as duas medidas discordam.
-- `portal.html`: entrar/cadastrar/recuperar senha. O cadastro pede nome completo, **CREMEB (obrigatório)** e **RQE (opcional)**, guardados no Identity e transformados em perfil no primeiro acesso, para que o gerador já abra preenchido; **Dashboard** da unidade; minha guia; minha conta; administração por papel.
+- `portal.html`: entrar/cadastrar/recuperar senha. O cadastro pede nome completo, **CPF**, **CREMEB**, **especialidade** e **RQE (opcional)**, guardados no Identity e transformados em perfil no primeiro acesso, para que o gerador já abra preenchido; **Dashboard** da unidade; minha guia; minha conta; administração por papel.
+
+### Acesso ao gerador
+
+Gerar guia exige conta: `assets/generator-bridge.js` confirma a sessão em `/api/auth/me` e, sem ela, mostra a trava (`#gate` em `index.html`) no lugar do gerador — o conteúdo só aparece com a classe `ready` no `body`, então nada pisca antes da checagem.
+
+### Login por CPF
+
+O campo de entrada aceita e-mail ou CPF. O CPF vira e-mail **antes** de autenticar, por `public.gs_email_for_cpf` (consulta direta ao pool, fora da transação com ator, porque ainda não há usuário). Os dois verificadores são conferidos no cliente e no servidor, e guardamos só os 11 dígitos, com índice único.
+
+CPF inexistente e senha errada devolvem a **mesma** mensagem (`E-mail, CPF ou senha incorretos.`): sem isso, o formulário viraria uma forma de descobrir quais CPFs estão cadastrados. Ao mexer nessa parte, mantenha as mensagens idênticas — `tests/cpf.test.mjs` cobre isso.
 
 ## Dashboard
 

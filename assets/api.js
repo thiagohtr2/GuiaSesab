@@ -17,8 +17,9 @@ export async function request(path,options={}){
 export const rpc=(name,body={})=>request('rpc/'+name,{method:'POST',body});
 export const list=(table,query='')=>request('data/'+table+'?'+query);
 export async function currentUser(){const result=await request('auth/me');session=result.user;return result.user;}
-export async function signIn(email,password){const result=await request('auth/login',{method:'POST',body:{email,password}});saveSession(result);return result;}
-export async function signUp(email,password,name,crm,rqe){const result=await request('auth/signup',{method:'POST',body:{email,password,name,crm,rqe}});saveSession(result);return result;}
+// identificador: e-mail ou CPF. O servidor resolve o CPF antes de autenticar.
+export async function signIn(identifier,password){const result=await request('auth/login',{method:'POST',body:{email:identifier,password}});saveSession(result);return result;}
+export async function signUp(email,password,dados){const result=await request('auth/signup',{method:'POST',body:{email,password,...dados}});saveSession(result);return result;}
 export async function signOut(){try{await request('auth/logout',{method:'POST',body:{}});}finally{session=null;}}
 export const recover=email=>request('auth/recover',{method:'POST',body:{email}});
 export async function changePassword(password){

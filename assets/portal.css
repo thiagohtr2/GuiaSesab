@@ -370,3 +370,40 @@ body{height:100dvh;max-height:100dvh;overflow:hidden;display:flex;flex-direction
 html{height:100%;overflow:hidden}
 body{overscroll-behavior:none}
 #view-manage{overflow:auto;overscroll-behavior:contain}
+
+@media(max-width:760px){
+ /* o cadastro agora tem sete campos (nome, CPF, CREMEB, especialidade, RQE,
+    e-mail e senha): só ele encolhe mais, o login continua folgado */
+ #auth:has([data-auth="signup"].active) .auth-card input{min-height:38px;margin-bottom:8px}
+ #auth:has([data-auth="signup"].active) .auth-card label{margin-bottom:3px}
+ #auth:has([data-auth="signup"].active) .auth-card form>label:not(:first-child){margin-top:7px}
+ #auth:has([data-auth="signup"].active) .auth-pair{gap:8px;margin-top:7px}
+ #auth:has([data-auth="signup"].active) .auth-card h2{font-size:17px;margin-bottom:6px}
+ #auth:has([data-auth="signup"].active) .auth-card .segmented{margin:0 0 10px}
+ #auth:has([data-auth="signup"].active) .auth-card .field-hint{margin-top:6px}
+ #auth:has([data-auth="signup"].active) .auth-card form>button{margin-top:10px}
+}
+
+@media(max-width:760px){
+ /* Na tela de acesso a barra do topo só identifica o sistema: encolhe para
+    sobrar altura ao formulário. */
+ body:has(#auth:not([hidden])) .topbar{min-height:52px;padding:8px 16px}
+ body:has(#auth:not([hidden])) .brand{font-size:17px}
+ body:has(#auth:not([hidden])) .brand-symbol{width:30px;height:32px;font-size:21px}
+ body:has(#auth:not([hidden])) .brand-symbol>span{font-size:11px;margin-top:11px}
+ #auth:has([data-auth="signup"].active) #password-help{display:none}
+ /* Se ainda assim o formulário não couber (telas muito baixas), quem rola é o
+    cartão, nunca a página: nada fica cortado fora de alcance. */
+ #auth.auth-layout{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+ #auth .auth-card{max-height:100%;overflow:auto;overscroll-behavior:contain}
+}
+
+@media(max-width:760px) and (max-height:620px){
+ /* Em telas muito baixas o cartão rola por dentro; o botão de concluir fica
+    fixo no rodapé dele, para não sumir enquanto a pessoa preenche. */
+ #auth:has([data-auth="signup"].active) .auth-card form>button{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px white}
+}
+
+/* Sem conta não há guia para gerar: o atalho some da tela de acesso. */
+body:has(#auth:not([hidden])) .top-actions .quiet-link,
+body:has(#auth:not([hidden])) .sidebar-generate{display:none}

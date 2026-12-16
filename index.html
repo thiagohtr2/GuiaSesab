@@ -126,12 +126,23 @@ a.btn-a:hover{background:#f0f1ed}
 </head>
 <body>
 
-<header class="masthead"><div class="wrap">
+<!-- Trava de acesso: o gerador só aparece para quem já tem conta, porque os
+     dados da guia saem do cadastro e a geração fica registrada no portal. -->
+<div id="gate" class="gate" hidden>
+  <section class="gate-card">
+    <a class="generator-brand" href="index.html"><i aria-hidden="true">G</i><span>Guia<span>Sesab</span><small>GESTÃO DE GUIAS MÉDICAS</small></span></a>
+    <h1 id="gate-title">Entre para gerar sua guia</h1>
+    <p id="gate-copy">Nome, CPF, CREMEB e especialidade vêm do seu cadastro e já saem preenchidos na guia.</p>
+    <a class="primary wide" id="gate-primary" href="portal.html?cadastro=1">Criar minha conta</a>
+    <a class="text-button" id="gate-secondary" href="portal.html">Já tenho conta · Entrar</a>
+  </section>
+</div>
+<header class="masthead" id="generator-header"><div class="wrap">
   <div class="generator-top"><a class="generator-brand" href="index.html"><i aria-hidden="true">G</i><span>Guia<span>Sesab</span><small>GESTÃO DE GUIAS MÉDICAS</small></span></a><a class="portal-link" href="portal.html">Portal da equipe <span aria-hidden="true">→</span></a></div>
   <h1>Guias de plantão</h1>
   <div class="stamp">1 Marque os dias &nbsp; · &nbsp; 2 Gere o PDF &nbsp; · &nbsp; 3 Assine e anexe no portal</div>
 </div></header>
-<main class="wrap">
+<main class="wrap" id="generator-main">
 <div id="portal-status" role="status" hidden></div>
 <div class="generator-columns">
 <section class="generator-data">
@@ -195,7 +206,7 @@ a.btn-a:hover{background:#f0f1ed}
 <p class="generator-footer">Credenciamento nº 001/2024 · Portaria nº 921/2024 · As guias incluem o relatório de horas para conferência.</p>
 </main>
 
-<div class="bar"><div class="wrap">
+<div class="bar" id="generator-bar"><div class="wrap">
   <div class="sum" id="resumo">Nenhum plantão marcado ainda.</div>
   <button class="primary" id="btn-gerar">Baixar PDF</button>
 </div></div>

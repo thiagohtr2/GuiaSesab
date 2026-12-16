@@ -12,5 +12,11 @@ async function transaction(user,task){
   const result=await task(client);await client.query('commit');return result;
  }catch(error){await client.query('rollback');throw error;}finally{client.release();}
 }
-export default createHandler({identity,transaction,getStore:()=>getStore({name:'guiasesab-signed',consistency:'strong'})});
+// Login por CPF: consulta sem ator, porque acontece antes de autenticar.
+// A função do banco devolve só o e-mail correspondente, nada mais do perfil.
+async function lookupCpf(digits){
+ const result=await getPool().query('select public.gs_email_for_cpf($1) as email',[digits]);
+ return result.rows[0]?.email||'';
+}
+export default createHandler({identity,transaction,lookupCpf,getStore:()=>getStore({name:'guiasesab-signed',consistency:'strong'})});
 export const config={path:'/api/*'};

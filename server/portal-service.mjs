@@ -12,9 +12,30 @@ const integer=(v,min,max)=>{if(!Number.isInteger(v)||v<min||v>max)fail(400,'Núm
 const nullableUuid=v=>v===null?null:uuid(v);
 const bool=v=>{if(typeof v!=='boolean')fail(400,'Valor inválido.');return v;};
 const hash=bytes=>createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-const publicUser=u=>u?{id:u.id,email:u.email||'',user_metadata:{name:u.name||u.userMetadata?.full_name||u.userMetadata?.name||'',crm:u.userMetadata?.crm||'',rqe:u.userMetadata?.rqe||''}}:null;
+/* CPF: guardamos só dígitos e conferimos os dois verificadores, para que um
+   número digitado errado não vire um login que nunca encontra a conta. */
+export const cpfDigits=v=>typeof v==='string'?v.replace(/\D/g,''):'';
+export function cpfValido(v){
+ const d=cpfDigits(v);
+ if(d.length!==11||/^(\d)\1{10}$/.test(d))return false;
+ for(const tamanho of [9,10]){
+  let soma=0;
+  for(let i=0;i<tamanho;i++)soma+=Number(d[i])*(tamanho+1-i);
+  const resto=(soma*10)%11%10;
+  if(resto!==Number(d[tamanho]))return false;
+ }
+ return true;
+}
+const cpf=(v,obrigatorio=false)=>{
+ const d=cpfDigits(text(v??'',20));
+ if(!d)
+  {if(obrigatorio)fail(400,'Informe o CPF.');return '';}
+ if(!cpfValido(d))fail(400,'CPF inválido. Confira os números digitados.');
+ return d;
+};
+const publicUser=u=>u?{id:u.id,email:u.email||'',user_metadata:{name:u.name||u.userMetadata?.full_name||u.userMetadata?.name||'',crm:u.userMetadata?.crm||'',rqe:u.userMetadata?.rqe||'',specialty:u.userMetadata?.specialty||'',cpf:u.userMetadata?.cpf||''}}:null;
 const RPC={
- gs_save_profile:[['p_name',v=>text(v,120)],['p_crm',v=>text(v,40)],['p_rqe',v=>text(v,40)],['p_specialty',v=>text(v,80)]],
+ gs_save_profile:[['p_name',v=>text(v,120)],['p_crm',v=>text(v,40)],['p_rqe',v=>text(v,40)],['p_specialty',v=>text(v,80)],['p_cpf',v=>cpf(v)]],
  gs_create_unit:[['p_name',v=>text(v,160)],['p_company',v=>text(v,80)]],
  gs_request_unit:[['p_unit',uuid]],gs_assign_unit:[['p_user',uuid],['p_unit',nullableUuid]],
  gs_decide_request:[['p_id',uuid],['p_approve',bool]],gs_set_role:[['p_user',uuid],['p_role',v=>text(v,12)]],
@@ -125,7 +146,13 @@ export function errorResponse(error){
  console.error('GuiaSesab API failure',{code:typeof error.code==='string'?error.code:'UNEXPECTED',type:error.name||'Error'});
  return Response.json({message:'O serviço está indisponível. Tente novamente em alguns instantes.'},{status:503,headers:{'Cache-Control':'no-store'}});
 }
-export function createHandler({identity,transaction,getStore}){
+export function createHandler({identity,transaction,getStore,lookupCpf}){
+ /* A busca CPF → e-mail roda antes da autenticação, então não passa pela
+    transação com ator. Sem ela, o login por CPF fica indisponível. */
+ const resolveCpf=async documento=>{
+  if(!lookupCpf||!documento)return '';
+  try{return (await lookupCpf(documento))||'';}catch{return '';}
+ };
  return async req=>{
   try{
    const url=new URL(req.url),path=url.pathname.replace(/^\/api\//,'');
@@ -136,12 +163,27 @@ export function createHandler({identity,transaction,getStore}){
    if(path.startsWith('auth/')&&path!=='auth/password'&&req.method==='POST'){
     const body=await jsonBody(req),action=path.slice(5);
     if(['login','signup','recover'].includes(action)){
-     const email=text(body.email,320).trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'E-mail inválido.');
+     const informado=text(body.email,320).trim();
+     /* No login aceitamos e-mail ou CPF. O CPF vira e-mail antes de autenticar,
+        e um CPF sem conta devolve a mesma mensagem de senha errada: assim
+        ninguém descobre quais CPFs estão cadastrados testando o formulário. */
+     let email=informado;
+     if(action==='login'&&!informado.includes('@')){
+      if(!cpfValido(informado))fail(400,'Informe seu e-mail ou CPF.');
+      email=(await resolveCpf(cpfDigits(informado)))||'';
+      if(!email)fail(401,'E-mail, CPF ou senha incorretos.');
+     }
+     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,action==='login'?'Informe seu e-mail ou CPF.':'E-mail inválido.');
      if(action==='recover'){await identity.requestPasswordRecovery(email);return respond({ok:true});}
      const password=text(body.password,256);if(password.length<(action==='signup'?8:1))fail(400,'Use pelo menos oito caracteres na nova senha.');
-     if(action==='login')return respond({user:publicUser(await identity.login(email,password))});
+     if(action==='login'){
+      try{return respond({user:publicUser(await identity.login(email,password))});}
+      catch(error){if(informado.includes('@'))throw error;fail(401,'E-mail, CPF ou senha incorretos.');}
+     }
      if(await identity.getUser())fail(409,'Saia da conta atual antes de cadastrar outra pessoa.');
-     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim(),crm:text(body.crm,40).trim(),rqe:text(body.rqe,40).trim()});
+     const documento=cpf(body.cpf,true);
+     if(await resolveCpf(documento))fail(409,'Este CPF já está cadastrado. Entre com ele ou recupere a senha.');
+     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim(),crm:text(body.crm,40).trim(),rqe:text(body.rqe,40).trim(),specialty:text(body.specialty,80).trim()||'ANESTESIOLOGIA',cpf:documento});
      const active=await identity.getUser();return respond({user:active?.id===created.id?publicUser(active):null});
     }
     if(action==='confirm')return respond({user:publicUser(await identity.confirmEmail(text(body.token,2048)))});
