@@ -181,7 +181,6 @@ a.btn-a:hover{background:#f0f1ed}
     </div>
     <nav class="abas" id="abas"></nav>
     <p class="dica" id="dica"></p>
-    <div class="cal" id="cal"></div>
     <div class="legend" id="legenda">
       <span><i class="swatch sw-d"></i>diurno</span>
       <span><i class="swatch sw-n"></i>noturno</span>
@@ -192,6 +191,7 @@ a.btn-a:hover{background:#f0f1ed}
       <span><i class="swatch sw-n"></i>tarde</span>
       <span>4M / 6M = manhã · 4T / 6T = tarde</span>
     </div>
+    <div class="cal" id="cal"></div>
     <div id="semanas"></div>
   </div>
 </section>
@@ -547,7 +547,8 @@ async function gerar(){
     const li = document.createElement("div");
     li.className = "res";
     li.innerHTML = '<div class="res-nome">' + esc(st.nome) +
-      '<span class="res-pg">' + totalPaginas + " páginas · " + esc(arquivo) + '</span></div>';
+      '<span class="res-pg" title="' + esc(arquivo) + '">Guia de ' + esc(MESES[st.mes]) + " · " +
+      totalPaginas + (totalPaginas === 1 ? " página" : " páginas") + '</span></div>';
     const bt = document.createElement("button");
     bt.className = "primary"; bt.textContent = "Salvar";
     bt.onclick = () => entregar(bytes, arquivo);

@@ -281,3 +281,21 @@ body:not(.ready) #generator-header,body:not(.ready) #generator-main,body:not(.re
 .gs-send-note{margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
 #gs-send-portal{margin-left:auto}
 .res-pg{overflow-wrap:anywhere}
+
+/* ===== Palavras no lugar dos códigos ======================================
+   SD, SN, 4M e 6T só dizem algo para quem já conhece a ficha. No calendário,
+   o dia marcado passa a dizer o turno por extenso. */
+.day[data-t] .tg{font-size:0;line-height:1.1}
+.day[data-t] .tg::after{display:block;font-size:9px;font-weight:600;letter-spacing:0;line-height:1.1}
+.day[data-t="D"] .tg::after{content:"dia"}
+.day[data-t="N"] .tg::after{content:"noite"}
+.day[data-t="DN"] .tg::after{content:"dia+noite";font-size:7.5px}
+.day[data-t="4M"] .tg::after{content:"4h manhã";font-size:7.5px}
+.day[data-t="4T"] .tg::after{content:"4h tarde";font-size:7.5px}
+.day[data-t="6M"] .tg::after{content:"6h manhã";font-size:7.5px}
+.day[data-t="6T"] .tg::after{content:"6h tarde";font-size:7.5px}
+/* A legenda agora fica acima do calendário, à vista enquanto se marca. */
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 10px;padding:9px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+.gs-wizard .legend{margin:0 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .swatch{width:13px;height:13px;border-radius:4px}

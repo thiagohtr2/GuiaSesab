@@ -17,6 +17,17 @@ Nenhuma página rola: `html` e `body` ficam presos em `100dvh` e a rolagem vive 
 Ao mexer no layout, verifique com um gesto real (`mouse.wheel`), não com `scrollHeight`: `overflow:hidden` bloqueia o usuário mas permite rolagem programática, então as duas medidas discordam.
 - `portal.html`: entrar/cadastrar/recuperar senha. O cadastro pede nome completo, **CPF**, **CREMEB**, **especialidade** e **RQE (opcional)**, guardados no Identity e transformados em perfil no primeiro acesso, para que o gerador já abra preenchido; **Dashboard** da unidade; minha guia; minha conta; administração por papel.
 
+### Linguagem da interface
+
+A equipe inclui pessoas que usam o site uma vez por mês, às pressas. Por isso:
+
+- no calendário, o dia marcado diz o turno por extenso ("dia", "noite", "dia+noite", "4h manhã"), via CSS sobre `.day[data-t]` — os códigos SD/SN/4M seguem intactos no motor do PDF;
+- a legenda das cores fica **acima** do calendário, à vista enquanto se marca;
+- a tela da guia pronta mostra "Guia de dezembro · 2 páginas"; o nome técnico do arquivo fica no `title`;
+- as abas são "Minha equipe", "Minha guia", "Minha conta" e "Gerenciar equipe" — sem "dashboard" nem "administração";
+- os avisos do painel cabem em uma linha no celular, sem reticências: texto cortado é pior que texto nenhum;
+- mensagem de erro traz o caminho junto, como botão ("Tentar de novo", "Entrar com esta conta", "Recuperar minha senha").
+
 ### Acesso ao gerador
 
 Gerar guia exige conta: `assets/generator-bridge.js` confirma a sessão em `/api/auth/me` e, sem ela, mostra a trava (`#gate` em `index.html`) no lugar do gerador — o conteúdo só aparece com a classe `ready` no `body`, então nada pisca antes da checagem.

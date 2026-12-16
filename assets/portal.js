@@ -74,7 +74,20 @@ const canManage=(unit=selectedUnit())=>!!unit && (isMaster()||myMembership(unit)
 // Só entra na cobrança do mês quem já tinha cadastro até o prazo daquele mês (ou quem gerou guia nele).
 const visibleRows=(list=rows)=>list.filter(r=>r.unit_id&&r.unit_id===selectedUnit()&&(r.guide_id||!r.member_since||!r.deadline||dayOf(r.member_since)<=r.deadline));
 function notify(msg,error=false) { const el=$('#toast');el.textContent=msg;el.hidden=false;el.style.background=error?'#963d32':'';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,6500); }
-function globalMessage(msg,error=false) { const el=$('#global-message');el.textContent=msg;el.classList.toggle('error',error);el.hidden=!msg; }
+/* Mensagem de erro sem saída deixa a pessoa parada: sempre que houver um
+   caminho, ele vem junto, como botão. */
+function globalMessage(msg,error=false,acao=null) {
+ const el=$('#global-message');el.replaceChildren();
+ el.classList.toggle('error',error);el.hidden=!msg;
+ if(!msg)return;
+ const texto=document.createElement('span');texto.textContent=msg;el.append(texto);
+ if(acao){
+  const botao=document.createElement('button');
+  botao.type='button';botao.className='msg-acao';botao.textContent=acao.rotulo;
+  botao.onclick=()=>busy(botao,acao.fn);
+  el.append(botao);
+ }
+}
 async function busy(el,task) { if(el?.disabled)return;const text=el?.textContent;if(el){el.disabled=true;el.textContent='Aguarde…';}try{return await task();}catch(e){notify(e.message,true);}finally{if(el){el.disabled=false;el.textContent=text;}} }
 async function confirmAction(title,copy) { const dialog=$('#confirm-dialog');$('#confirm-title').textContent=title;$('#confirm-copy').textContent=copy;dialog.returnValue='cancel';dialog.showModal();return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true})); }
 const initials=name=>name.trim().split(/\s+/).filter(Boolean).filter((_,i,a)=>i===0||i===a.length-1).map(n=>n[0]).join('').slice(0,2).toUpperCase();
@@ -87,7 +100,7 @@ function setView(next) {
  if(next==='manage'&&!isAdmin())next='dashboard';view=next;
  ['dashboard','mine','account','manage'].forEach(v=>$('#view-'+v).hidden=v!==next);$$('.dash-only').forEach(el=>el.hidden=next!=='dashboard');
  $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===next));
- $('#page-title').textContent={dashboard:'Dashboard',mine:'Minha guia',account:'Minha conta',manage:'Administração'}[next];
+ $('#page-title').textContent={dashboard:'Minha equipe',mine:'Minha guia',account:'Minha conta',manage:'Gerenciar equipe'}[next];
  try{history.replaceState(null,'','portal.html?view='+next+(document.body.classList.contains('tv-mode')?'&painel=1':''));}catch{}
 }
 function renderDashboard() {
@@ -104,14 +117,14 @@ function renderDashboard() {
   ['Impressas',`${pad(printed)}<span class="of">/ ${pad(delivered)}</span>`,waiting?`${plural(waiting,'guia esperando','guias esperando')} impressão`:'nenhuma esperando impressão',waiting?'warning':'']
  ].map(([label,n,sub,cls])=>`<div class="metric ${cls}"><div class="metric-top">${esc(label)}</div><strong>${n}</strong><small>${sub}</small></div>`).join('');
  const banner=$('#deadline-banner'),missing=pending+late,rule=custom?'Prazo definido pela administração.':'Prazo padrão: último dia do mês de referência.';
- if(!unit){banner.className='deadline-banner';banner.innerHTML='<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Nenhuma unidade vinculada</strong><p>Solicite entrada em uma unidade em Minha conta para ver a equipe.</p></div>';}
- else if(!total){banner.className='deadline-banner';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Nenhum médico vinculado a ${esc(unit.name)}</strong><p>Os médicos aparecem aqui assim que a conta for vinculada à unidade.</p></div>`;}
- else if(!missing){banner.className='deadline-banner';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">✓</span><div><strong>Todas as guias de ${esc(monthOnly(ref()))} foram entregues</strong><p>${waiting?plural(waiting,'guia ainda espera','guias ainda esperam')+' impressão.':'Nada pendente nesta referência.'}</p></div>`;}
+ if(!unit){banner.className='deadline-banner';banner.innerHTML='<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Sem unidade vinculada</strong><p>Solicite entrada em uma unidade em Minha conta para ver a equipe.</p></div>';}
+ else if(!total){banner.className='deadline-banner';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Ninguém vinculado ainda</strong><p>Os médicos aparecem aqui assim que a conta for vinculada à unidade.</p></div>`;}
+ else if(!missing){banner.className='deadline-banner';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">✓</span><div><strong>Tudo entregue em ${esc(monthOnly(ref()))}</strong><p>${waiting?plural(waiting,'guia ainda espera','guias ainda esperam')+' impressão.':'Nada pendente nesta referência.'}</p></div>`;}
  else if(today>deadline){banner.className='deadline-banner danger';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">!</span><div><strong>Prazo encerrado em ${dateOnly(deadline)}</strong><p>${plural(late,'médico ainda não entregou','médicos ainda não entregaram')} a guia assinada de ${esc(monthOnly(ref()))}.</p></div>`;}
- else{const left=diffDays(today,deadline);banner.className='deadline-banner warning';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Entrega das guias assinadas até ${dateOnly(deadline)} · ${left===0?'termina hoje':'faltam '+plural(left,'dia','dias')}</strong><p>${plural(missing,'médico ainda sem guia assinada','médicos ainda sem guia assinada')}. O prazo termina às 23h59, no horário de Salvador. ${rule}</p></div>`;}
+ else{const left=diffDays(today,deadline);banner.className='deadline-banner warning';banner.innerHTML=`<span class="banner-icon" aria-hidden="true">◷</span><div><strong>Prazo: ${dateOnly(deadline)} · ${left===0?'termina hoje':'faltam '+plural(left,'dia','dias')}</strong><p>${plural(missing,'médico ainda sem guia assinada','médicos ainda sem guia assinada')}. O prazo termina às 23h59, no horário de Salvador. ${rule}</p></div>`;}
  const prevRef=shiftMonth($('#reference').value,-1),overdue=visibleRows(prevRows).filter(r=>situation({...r,deadline:r.deadline||lastDay(prevRef)}).key==='atraso'&&nowDate()>(r.deadline||lastDay(prevRef)));
  const alert=$('#previous-alert');alert.hidden=!overdue.length;
- if(overdue.length)alert.innerHTML=`<span><strong>${plural(overdue.length,'guia','guias')} de ${esc(monthOnly(prevRef))} ainda sem entrega</strong> · ${esc(overdue.slice(0,4).map(r=>r.name.split(/\s+/).slice(0,2).join(' ')).join(', '))}${overdue.length>4?' e mais '+(overdue.length-4):''}</span><button type="button" data-month="${prevRef}">Ver ${esc(monthOnly(prevRef))} →</button>`;
+ if(overdue.length)alert.innerHTML=`<span><strong>${plural(overdue.length,'guia','guias')} de ${esc(monthOnly(prevRef))} sem entrega</strong><small>${esc(overdue.slice(0,4).map(r=>r.name.split(/\s+/).slice(0,2).join(' ')).join(', '))}${overdue.length>4?' e mais '+(overdue.length-4):''}</small></span><button type="button" data-month="${prevRef}">Ver ${esc(monthOnly(prevRef))} →</button>`;
  const keys=['all','pendente','atraso','imprimir','impressa','concluida'],labels={all:'Todos'};
  $('#status-chips').innerHTML=keys.map(k=>{const n=k==='all'?total:count(k);return `<button type="button" class="chip ${k} ${chip===k?'active':''}" data-chip="${k}" aria-pressed="${chip===k}">${esc(labels[k]||STATUS[k][0])} <b>${n}</b></button>`;}).join('');
  renderTable();
@@ -309,7 +322,10 @@ async function load(initial=false) {
  if(!profile){globalMessage('Bem-vindo! Complete seu cadastro profissional para começar.');setView('account');}
  else if(initial){const requested=new URLSearchParams(location.search).get('view');setView(['dashboard','mine','account','manage'].includes(requested)?requested:'dashboard');}
  if(initial&&new URLSearchParams(location.search).has('generated'))setView('mine');
- }catch(error){globalMessage('Não foi possível atualizar este painel. Os dados exibidos podem estar desatualizados. '+error.message,true);throw error;}
+ }catch(error){
+  globalMessage('Não foi possível atualizar esta tela. '+error.message,true,{rotulo:'Tentar de novo',fn:()=>load()});
+  throw error;
+ }
 }
 function download(bytes,name) {
  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));blobUrls.push(url);
@@ -422,7 +438,17 @@ $('#auth-form').addEventListener('submit',async e=>{
   }else await api.signIn(email,password);
   user=await api.currentUser();$('#auth-password').value='';
   await enterApp();
- }catch(err){$('#auth-message').className='error';$('#auth-message').textContent=err.message;}
+ }catch(err){
+  const campo=$('#auth-message');campo.className='error';campo.replaceChildren();
+  const texto=document.createElement('span');texto.textContent=err.message;campo.append(texto);
+  if(/já tem conta|já está cadastrado/i.test(err.message)){
+   const botao=document.createElement('button');botao.type='button';botao.className='msg-acao';
+   botao.textContent='Entrar com esta conta';botao.onclick=()=>changeAuth('login');campo.append(botao);
+  }else if(/Esqueci|senha incorret/i.test(err.message)){
+   const botao=document.createElement('button');botao.type='button';botao.className='msg-acao';
+   botao.textContent='Recuperar minha senha';botao.onclick=()=>changeAuth('forgot');campo.append(botao);
+  }
+ }
  finally{button.disabled=false;}
 });
 $$('[data-auth]').forEach(b=>b.onclick=()=>changeAuth(b.dataset.auth));$('#forgot').onclick=()=>changeAuth('forgot');

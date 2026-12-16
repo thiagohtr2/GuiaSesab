@@ -483,3 +483,20 @@ body:has(#auth:not([hidden])) .sidebar-generate{display:none}
 .guia-trocar>summary{padding:18px 20px;font-size:15px;font-weight:500;color:var(--teal);cursor:pointer;min-height:54px;display:flex;align-items:center}
 .guia-trocar[open]>summary{border-bottom:1px solid var(--line)}
 .guia-trocar .guia-anexo{border:0;border-radius:0;margin:0}
+
+/* Avisos do painel: uma linha curta no celular, com a explicação só onde
+   há espaço. Texto cortado por reticências é pior do que texto nenhum. */
+.previous-alert small{display:block;font-size:11.5px;color:inherit;opacity:.8;margin-top:2px}
+@media(max-width:760px){
+ .deadline-banner{padding:10px 12px;gap:10px;align-items:center}
+ .deadline-banner strong{font-size:13px;white-space:normal;overflow:visible;text-overflow:clip}
+ .deadline-banner .banner-icon{font-size:18px}
+ .previous-alert{padding:10px 12px}
+ .previous-alert strong{font-size:13px;white-space:normal}
+ .previous-alert small{display:none}
+ .previous-alert button{font-size:12px;min-height:38px;white-space:nowrap}
+}
+/* Botão de saída dentro da mensagem de erro. */
+.msg-acao{display:inline-flex;margin-left:10px;min-height:36px;padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:white;color:inherit;font-size:13px;font-weight:500}
+#global-message{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#auth-message .msg-acao{margin:8px 0 0}
