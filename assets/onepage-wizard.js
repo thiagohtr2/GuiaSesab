@@ -14,9 +14,40 @@ if(data&&calendar&&results&&columns){
  const back=document.createElement('button');back.type='button';back.className='gs-back';back.textContent='‹ Voltar';
  const next=document.createElement('button');next.type='button';next.className='gs-next';next.textContent='Continuar ›';
  footer.append(back,next);columns.after(footer);
- const final=document.createElement('section');final.className='gs-final';final.innerHTML='<div class="sec-head"><h2>Como assinar</h2></div><div class="sec-body"><div class="gs-final-options"><a href="https://assinador.iti.br/" target="_blank" rel="noopener">Assinar pelo gov.br <small>Assine o PDF baixado e anexe o original em Minha guia.</small></a><button type="button" id="gs-print-option">Imprimir e assinar à mão <small>Imprima o PDF e entregue à administração.</small></button></div><a class="gs-finish-link" href="portal.html?view=mine">Acompanhar minha guia →</a></div>';
+ const final=document.createElement('section');final.className='gs-final';final.innerHTML='<div class="sec-head"><h2>Como assinar</h2></div><div class="sec-body"><div class="gs-final-options"><button type="button" id="gs-sign-option">Assinar pelo gov.br <small>Entrego a guia e abro o assinador.</small></button><button type="button" id="gs-print-option">Imprimir e assinar à mão <small>Imprima o PDF e entregue à administração.</small></button></div><div id="gs-sign-steps" hidden></div><a class="gs-finish-link" href="portal.html?view=mine">Acompanhar minha guia →</a></div>';
  columns.append(final);
  final.querySelector('#gs-print-option').addEventListener('click',()=>{setStep(2);results.scrollIntoView({block:'nearest'});});
+ /* Nenhum site consegue colocar um arquivo no campo de outro site — o
+    navegador proíbe. O mais perto disso é entregar a guia no mesmo toque e
+    só então abrir o assinador: ela passa a ser o arquivo mais recente, que
+    o gov.br lista primeiro em "Escolher Arquivo". */
+ const assinar=final.querySelector('#gs-sign-option'),passos=final.querySelector('#gs-sign-steps');
+ assinar.addEventListener('click',async()=>{
+  const guia=window.gsUltimaGuia;
+  let entregue=false;
+  if(guia){
+   assinar.disabled=true;
+   try{entregue=(await guia.entregar())!=='cancelado';}catch{}
+   assinar.disabled=false;
+  }
+  passos.hidden=false;
+  passos.innerHTML='';
+  const titulo=document.createElement('p');
+  titulo.className='gs-sign-file';
+  titulo.textContent=guia&&entregue?'Guia entregue: '+guia.arquivo
+   :guia?'Guia não foi salva. Toque de novo em "Assinar pelo gov.br" para salvá-la.'
+   :'Gere a guia antes de assinar.';
+  const lista=document.createElement('ol');
+  lista.className='gs-sign-list';
+  ['Abra o assinador e entre com sua conta gov.br.','Em "Escolher Arquivo", a guia é a primeira dos recentes.','Assine e volte aqui para anexar o arquivo assinado.']
+   .forEach(t=>{const li=document.createElement('li');li.textContent=t;lista.append(li);});
+  const link=document.createElement('a');
+  link.className='gs-sign-open';link.href='https://assinador.iti.br/';link.target='_blank';link.rel='noopener';
+  link.textContent='Abrir o assinador gov.br ↗';
+  passos.append(titulo,lista,link);
+  link.focus({preventScroll:true});
+  passos.scrollIntoView({block:'nearest'});
+ });
  let step=0;
  const steps=[data,calendar,results,final];
  function setStep(n){

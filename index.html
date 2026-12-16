@@ -538,6 +538,9 @@ async function gerar(){
     registrarUso(folhas, { categorias: uso.categorias, periodos: uso.periodos }, uso.total);
     const url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
     blobs.push(url);
+    /* Guarda a guia recém-gerada para a etapa de assinatura poder entregá-la
+       de novo, sem a pessoa ter de procurar onde o arquivo foi parar. */
+    window.gsUltimaGuia = { arquivo: arquivo, url: url, entregar: () => entregar(bytes, arquivo) };
 
     const corpo = $("#res-body");
     corpo.innerHTML = "";
@@ -558,7 +561,7 @@ async function gerar(){
     $("#res-hint").textContent = folhas + (folhas===1?" guia":" guias") + " + relatório";
     $("#sec-res").style.display = "";
 
-    window.dispatchEvent(new CustomEvent("gs:generated", {detail:{name:st.nome,unit:st.unidade,reference:st.ano+"-"+pad(st.mes+1)+"-01",guidePages:folhas,totalPages:totalPaginas}}));
+    window.dispatchEvent(new CustomEvent("gs:generated", {detail:{name:st.nome,unit:st.unidade,reference:st.ano+"-"+pad(st.mes+1)+"-01",guidePages:folhas,totalPages:totalPaginas,file:arquivo}}));
     const r = await entregar(bytes, arquivo);
     if(r !== "cancelado") toast("PDF com " + totalPaginas + " páginas.");
   } catch(e){

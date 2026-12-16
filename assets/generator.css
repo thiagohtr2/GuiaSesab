@@ -270,3 +270,11 @@ body:not(.ready) #generator-header,body:not(.ready) #generator-main,body:not(.re
 .gate-card .primary:hover{filter:brightness(1.08)}
 .gate-card .text-button{display:inline-block;margin-top:14px;color:var(--muted);font-size:13.5px}
 @media(max-width:760px){.gate-card{padding:22px 18px}.gate-card h1{font-size:19px}}
+
+/* Etapa de assinatura: a guia é entregue e o assinador abre em seguida. */
+#gs-sign-steps{margin-top:18px;border:1px solid var(--rule);border-radius:12px;padding:16px;background:var(--card)}
+.gs-sign-file{margin:0 0 10px;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.gs-sign-list{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.55}
+.gs-sign-list li{margin-bottom:4px}
+.gs-sign-open{display:block;text-align:center;line-height:46px;border-radius:3px;background:var(--pine);color:#fff;text-decoration:none;font-weight:500}
+@media(max-width:760px){#gs-sign-steps{padding:13px}.gs-sign-list{font-size:12px}}
