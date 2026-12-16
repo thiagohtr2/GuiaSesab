@@ -13,11 +13,17 @@ async function init(){
  if(!api.getSession()){message('Já faz parte da equipe? Entre para registrar suas guias e anexar o PDF assinado.');return;}
  try{
   await context();
-  if(!profile||!unit){message('Complete seu cadastro e vínculo com a unidade no portal para registrar suas guias.',true);return;}
-  const data={'#f-nome':profile.name,'#f-crm':profile.crm,'#f-rqe':profile.rqe,'#f-esp':profile.specialty,'#f-unidade':unit.name,'#f-empresa':unit.company};
-  Object.entries(data).forEach(([selector,value])=>{const el=document.querySelector(selector);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));});
-  document.querySelector('#f-unidade').readOnly=true;
-  message('Conta conectada: '+profile.name+'. As próximas guias serão registradas em '+unit.name+'.');
+  // Preenche o que a conta já sabe, mesmo sem unidade vinculada.
+  const data={'#f-nome':profile?.name,'#f-crm':profile?.crm,'#f-rqe':profile?.rqe,'#f-esp':profile?.specialty,'#f-unidade':unit?.name,'#f-empresa':unit?.company};
+  Object.entries(data).forEach(([selector,value])=>{
+   if(!value)return;
+   const el=document.querySelector(selector);if(!el)return;
+   el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  if(unit)document.querySelector('#f-unidade').readOnly=true;
+  if(!profile){message('Complete seu cadastro no portal para registrar suas guias.',true);return;}
+  if(!unit){message('Seus dados foram preenchidos. Vincule-se a uma unidade no portal para registrar o acompanhamento.',true);return;}
+  message('Conectado como '+profile.name+'. Esta guia será registrada em '+unit.name+'.');
  }catch(e){message(e.message,true);}
 }
 window.gsBeforeGenerate=async()=>{

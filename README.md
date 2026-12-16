@@ -7,7 +7,15 @@ Credenciamento nº 001/2024 · Portaria nº 921/2024.
 ## Telas
 
 - `index.html`: gerador público; clique repetido alterna SD, SN, SD+SN e vazio. As outras categorias mantêm 4M, 4T, 6M e 6T. A conta conectada é preenchida automaticamente e a emissão fica vinculada ao mês/unidade.
-- `portal.html`: entrar/cadastrar/recuperar senha; **Dashboard** da unidade; minha guia; minha conta; administração por papel.
+
+O PDF é baixado como `MM-AAAA_Guia_Hospital_NomeCompleto.pdf` (`nomeArq`, em `index.html`). O mês vem primeiro para os arquivos se ordenarem sozinhos na pasta de quem recebe; hospital e nome são truncados em 48 e 60 caracteres.
+
+### Tela fixa
+
+Nenhuma página rola: `html` e `body` ficam presos em `100dvh` e a rolagem vive dentro da área de conteúdo de cada tela. No celular a navegação vira barra inferior fixa, a ação de gerar sobe para a barra superior, os indicadores do dashboard dão lugar aos chips (que trazem os mesmos números e ainda filtram) e só a lista da equipe rola, por dentro da própria caixa. Cada área mantém `overflow:auto` como válvula de segurança, para que nada fique inalcançável em telas muito baixas.
+
+Ao mexer no layout, verifique com um gesto real (`mouse.wheel`), não com `scrollHeight`: `overflow:hidden` bloqueia o usuário mas permite rolagem programática, então as duas medidas discordam.
+- `portal.html`: entrar/cadastrar/recuperar senha. O cadastro pede nome completo, **CREMEB (obrigatório)** e **RQE (opcional)**, guardados no Identity e transformados em perfil no primeiro acesso, para que o gerador já abra preenchido; **Dashboard** da unidade; minha guia; minha conta; administração por papel.
 
 ## Dashboard
 

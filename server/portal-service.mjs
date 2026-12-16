@@ -12,7 +12,7 @@ const integer=(v,min,max)=>{if(!Number.isInteger(v)||v<min||v>max)fail(400,'Núm
 const nullableUuid=v=>v===null?null:uuid(v);
 const bool=v=>{if(typeof v!=='boolean')fail(400,'Valor inválido.');return v;};
 const hash=bytes=>createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-const publicUser=u=>u?{id:u.id,email:u.email||'',user_metadata:{name:u.name||u.userMetadata?.full_name||u.userMetadata?.name||''}}:null;
+const publicUser=u=>u?{id:u.id,email:u.email||'',user_metadata:{name:u.name||u.userMetadata?.full_name||u.userMetadata?.name||'',crm:u.userMetadata?.crm||'',rqe:u.userMetadata?.rqe||''}}:null;
 const RPC={
  gs_save_profile:[['p_name',v=>text(v,120)],['p_crm',v=>text(v,40)],['p_rqe',v=>text(v,40)],['p_specialty',v=>text(v,80)]],
  gs_create_unit:[['p_name',v=>text(v,160)],['p_company',v=>text(v,80)]],
@@ -141,7 +141,7 @@ export function createHandler({identity,transaction,getStore}){
      const password=text(body.password,256);if(password.length<(action==='signup'?8:1))fail(400,'Use pelo menos oito caracteres na nova senha.');
      if(action==='login')return respond({user:publicUser(await identity.login(email,password))});
      if(await identity.getUser())fail(409,'Saia da conta atual antes de cadastrar outra pessoa.');
-     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim()});
+     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim(),crm:text(body.crm,40).trim(),rqe:text(body.rqe,40).trim()});
      const active=await identity.getUser();return respond({user:active?.id===created.id?publicUser(active):null});
     }
     if(action==='confirm')return respond({user:publicUser(await identity.confirmEmail(text(body.token,2048)))});

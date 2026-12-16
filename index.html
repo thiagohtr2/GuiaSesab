@@ -128,10 +128,8 @@ a.btn-a:hover{background:#f0f1ed}
 
 <header class="masthead"><div class="wrap">
   <div class="generator-top"><a class="generator-brand" href="index.html"><i aria-hidden="true">G</i><span>Guia<span>Sesab</span><small>GESTÃO DE GUIAS MÉDICAS</small></span></a><a class="portal-link" href="portal.html">Portal da equipe <span aria-hidden="true">→</span></a></div>
-  <div class="generator-eyebrow">SEUS PLANTÕES, NO FORMULÁRIO OFICIAL</div>
   <h1>Guias de plantão</h1>
-  <p>Preencha seus dados, marque os plantões do mês e baixe suas guias. O calendário e o PDF continuam do jeito que você já conhece.</p>
-  <div class="stamp">01 Marque os dias &nbsp; · &nbsp; 02 Gere o PDF &nbsp; · &nbsp; 03 Assine e anexe no portal</div>
+  <div class="stamp">1 Marque os dias &nbsp; · &nbsp; 2 Gere o PDF &nbsp; · &nbsp; 3 Assine e anexe no portal</div>
 </div></header>
 <main class="wrap">
 <div id="portal-status" role="status" hidden></div>
@@ -142,10 +140,10 @@ a.btn-a:hover{background:#f0f1ed}
   <div class="sec-body">
     <div class="grid2">
       <div class="full"><label for="f-nome">Nome completo</label>
-        <input type="text" id="f-nome" autocomplete="name" placeholder="como consta no CRM"></div>
-      <div><label for="f-crm">Nº de registro / conselho</label>
+        <input type="text" id="f-nome" autocomplete="name"></div>
+      <div><label for="f-crm">CREMEB</label>
         <input type="text" id="f-crm" class="mono" inputmode="numeric"></div>
-      <div><label for="f-rqe">RQE</label>
+      <div><label for="f-rqe">RQE <span class="opt">(opcional)</span></label>
         <input type="text" id="f-rqe" class="mono" inputmode="numeric"></div>
       <div><label for="f-esp">Especialidade</label>
         <input type="text" id="f-esp"></div>
@@ -188,9 +186,8 @@ a.btn-a:hover{background:#f0f1ed}
   <div class="sec-head"><h2>Guia pronta</h2><span class="hint" id="res-hint"></span></div>
   <div class="sec-body">
     <div id="res-body"></div>
-    <div class="note"><strong>Salvar</strong> abre a folha de compartilhamento do celular —
-      dali você manda por WhatsApp, anexa no e-mail ou guarda em Arquivos.
-      <strong>Baixar</strong> é o download comum, para quem está no computador.</div>
+    <div class="note"><strong>Salvar</strong>: abre o compartilhamento do celular (WhatsApp, e-mail, Arquivos).
+      <strong>Baixar</strong>: download direto, no computador.</div>
   </div>
 </section>
 
@@ -489,10 +486,19 @@ async function entregar(bytes, arquivo){
   return "baixado";
 }
 
+/* MM-AAAA_Guia_Hospital_NomeCompleto.pdf \u2014 o m\u00eas vem primeiro para os
+   arquivos se ordenarem sozinhos na pasta de quem recebe. */
+function trechoArq(texto, reserva){
+  const limpo = (texto||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^A-Za-z0-9]+/g,"_").replace(/^_+|_+$/g,"").toUpperCase();
+  return limpo.length > reserva ? limpo.slice(0, reserva).replace(/_+$/,"") : limpo;
+}
 function nomeArq(){
-  const base = (st.nome||"plantonista").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-    .replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").toUpperCase();
-  return "Guia_"+base+"_"+pad(st.mes+1)+"-"+st.ano+".pdf";
+  const partes = [pad(st.mes+1)+"-"+st.ano, "Guia"];
+  const hospital = trechoArq(st.unidade, 48);
+  if(hospital) partes.push(hospital);
+  partes.push(trechoArq(st.nome, 60) || "PLANTONISTA");
+  return partes.join("_") + ".pdf";
 }
 
 let gerandoGuia = false;

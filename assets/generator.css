@@ -201,3 +201,56 @@ body.gs-wizard{
 }
 
 :root{--ink:var(--gs-text);--muted:var(--gs-text-muted);--paper:var(--gs-bg);--card:var(--gs-surface);--rule:var(--gs-border);--pine:var(--gs-primary);--pine-soft:var(--gs-primary-soft);--sand:var(--gs-primary-selected);--night:var(--gs-blue-800)}
+
+
+/* ========================================================================
+   Etapa dos plantões: o calendário precisa caber inteiro, incluindo a
+   última semana do mês. Tudo que está acima dele encolhe no celular.
+   ===================================================================== */
+@media(max-width:760px){
+ /* aviso da conta conectada: uma linha */
+ .gs-wizard .gs-compact-status{max-height:none;white-space:nowrap;overflow:hidden;
+   text-overflow:ellipsis;padding:6px 9px!important;font-size:10.5px!important}
+ .gs-wizard .gs-compact-status a{white-space:nowrap}
+
+ /* mês e ano mais rasos */
+ .gs-wizard .generator-columns>section.gs-step-current>.sec-body>.row{margin-bottom:8px!important}
+ .gs-wizard .generator-columns>section.gs-step-current select,
+ .gs-wizard .generator-columns>section.gs-step-current input[type=number]{
+   min-height:38px;height:38px;font-size:14px;padding:6px 9px}
+ .gs-wizard .generator-columns>section.gs-step-current>.sec-body label{font-size:10.5px;margin-bottom:3px}
+
+ /* faixas da ficha e instrução */
+ .gs-wizard .abas{gap:3px;margin-bottom:5px}
+ .gs-wizard .aba{min-height:26px;font-size:9.5px;padding:3px 6px;border-radius:6px}
+ .gs-wizard .dica{font-size:10px;line-height:1.35;padding:5px 8px;margin-bottom:5px}
+
+ /* alternador de visualização */
+ .gs-wizard .gs-view-switch{margin:5px 0;padding:4px}
+ .gs-wizard .gs-view-buttons{gap:4px}
+ .gs-wizard .gs-view-buttons button{min-height:32px;font-size:10.5px;padding:4px}
+
+ /* legenda e resumo das semanas */
+ .gs-wizard .legend{margin-top:4px;gap:7px;font-size:9.5px}
+ .gs-wizard .semanas{margin-top:5px;padding:5px 8px;font-size:9.5px}
+}
+@media(max-width:760px){
+ /* o cabeçalho cede altura para o calendário: os dias continuam
+    com área de toque confortável */
+ .gs-wizard .gs-wizard-header{padding-top:5px;margin-bottom:5px}
+ .gs-wizard .gs-wizard-brand{font-size:14px;margin-bottom:5px}
+ .gs-wizard .gs-header-account{font-size:10.5px;padding:5px 8px}
+ .gs-wizard .gs-progress{gap:4px}
+ .gs-wizard .gs-progress span{font-size:9.5px;padding:5px 2px;border-radius:6px}
+ .gs-wizard .generator-columns>section.gs-step-current>.sec-head{padding:8px 13px!important}
+ .gs-wizard .generator-columns>section.gs-step-current>.sec-head h2{font-size:14.5px}
+ .gs-wizard .generator-columns>section.gs-step-current>.sec-body{padding:9px 13px!important}
+ .gs-wizard .gs-wizard-footer{margin:6px auto max(6px,env(safe-area-inset-bottom))}
+ .gs-wizard .gs-wizard-footer button{min-height:45px;font-size:13px}
+}
+@media(max-width:760px){
+ .gs-wizard .cal{gap:2px}
+ .gs-wizard .cal .dow{padding:1px 0;font-size:8.5px}
+ .gs-wizard .day{height:clamp(29px,4.9dvh,46px)}
+}
+@media(max-width:760px){.gs-wizard .semanas{margin-top:3px;padding:4px 8px}.gs-wizard .legend{margin-top:3px}}

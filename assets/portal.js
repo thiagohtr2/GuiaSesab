@@ -56,8 +56,7 @@ function setView(next) {
  if(next==='manage'&&!isAdmin())next='dashboard';view=next;
  ['dashboard','mine','account','manage'].forEach(v=>$('#view-'+v).hidden=v!==next);$$('.dash-only').forEach(el=>el.hidden=next!=='dashboard');
  $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===next));
- const titles={dashboard:['ACOMPANHAMENTO MENSAL','Dashboard','Quem já emitiu, entregou e teve a guia impressa no mês.'],mine:['SEU FLUXO DO MÊS','Minha guia','Gere, assine pelo gov.br e anexe o original.'],account:['SEU ESPAÇO','Minha conta','Mantenha seus dados profissionais atualizados.'],manage:['GESTÃO DA UNIDADE','Administração','Prazos, equipe e entregas sob controle.']};
- const t=titles[next];$('#page-eyebrow').textContent=t[0];$('#page-title').textContent=t[1];$('#page-description').textContent=t[2];
+ $('#page-title').textContent={dashboard:'Dashboard',mine:'Minha guia',account:'Minha conta',manage:'Administração'}[next];
  try{history.replaceState(null,'','portal.html?view='+next+(document.body.classList.contains('tv-mode')?'&painel=1':''));}catch{}
 }
 function renderDashboard() {
@@ -150,8 +149,16 @@ async function load(initial=false) {
  try {
  const version=++loadVersion;
  globalMessage('');
- const profiles=await api.list('gs_profiles','id=eq.'+user.id+'&select=*');
+ let profiles=await api.list('gs_profiles','id=eq.'+user.id+'&select=*');
  if(version!==loadVersion)return;
+ // Primeiro acesso: o que foi digitado no cadastro vira o perfil, para a guia já sair preenchida.
+ if(!profiles[0]&&(user.user_metadata?.name||'').trim().length>=2){
+  try{
+   await api.rpc('gs_save_profile',{p_name:user.user_metadata.name.trim(),p_crm:(user.user_metadata.crm||'').trim(),p_rqe:(user.user_metadata.rqe||'').trim(),p_specialty:'ANESTESIOLOGIA'});
+   profiles=await api.list('gs_profiles','id=eq.'+user.id+'&select=*');
+   if(version!==loadVersion)return;
+  }catch{}
+ }
  profile=profiles[0]||null;
  const result=await Promise.all([api.list('gs_units','select=*&order=name.asc'),api.rpc('gs_dashboard',{p_reference:ref()}),api.rpc('gs_dashboard',{p_reference:shiftMonth($('#reference').value,-1)+'-01'}).catch(()=>[]),api.list('gs_requests','select=*&order=created_at.desc&limit=100'),api.list('gs_months','reference=eq.'+ref()+'&select=*')]);
  if(version!==loadVersion)return;
@@ -241,12 +248,14 @@ async function printOne(guideId) {
 function changeAuth(mode) {
  authMode=mode;$('#auth-message').textContent='';
  const resetting=mode==='reset';$('#auth-tabs').hidden=resetting;$('#auth-email').hidden=resetting;$('label[for="auth-email"]').hidden=resetting;$('#auth-email').required=!resetting;$('#reset-confirm').hidden=!resetting;$('#auth-password-confirm').required=resetting;
- $('#auth-title').textContent=mode==='reset'?'Defina sua nova senha.':mode==='signup'?'Sua equipe começa aqui.':mode==='forgot'?'Vamos recuperar seu acesso.':'Bom ter você por aqui.';
- $('#auth-copy').textContent=mode==='reset'?'Escolha uma senha com pelo menos oito caracteres.':mode==='forgot'?'Enviaremos um link para definir uma nova senha.':'Entre para acompanhar as guias da sua unidade.';
+ $('#auth-title').textContent=mode==='reset'?'Nova senha':mode==='signup'?'Criar conta':mode==='forgot'?'Recuperar acesso':'Entrar';
+ const copy={reset:'Use 8 caracteres ou mais.',forgot:'Enviaremos um link por e-mail.'}[mode]||'';
+ $('#auth-copy').textContent=copy;$('#auth-copy').hidden=!copy;
  $('#signup-name').hidden=mode!=='signup';$('#auth-name').required=mode==='signup';
+ $('#signup-pro').hidden=mode!=='signup';$('#auth-crm').required=mode==='signup';
  $('#auth-password').hidden=mode==='forgot';$('label[for="auth-password"]').hidden=mode==='forgot';$('#auth-password').required=mode!=='forgot';$('#auth-password').autocomplete=mode==='signup'?'new-password':'current-password';$('#auth-password').minLength=mode==='signup'||resetting?8:1;$('#auth-password').autocomplete=mode==='signup'||resetting?'new-password':'current-password';$('label[for="auth-password"]').textContent=resetting?'Nova senha':'Senha';
  $('#password-help').hidden=mode!=='signup';$('#auth-submit').textContent=mode==='reset'?'Salvar nova senha':mode==='signup'?'Criar minha conta →':mode==='forgot'?'Enviar link de recuperação':'Entrar na minha conta →';
- $('#forgot').hidden=mode==='forgot'||resetting;$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===mode));
+ $('#forgot').hidden=mode==='forgot'||resetting||mode==='signup';$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===mode));
 }
 async function enterApp() {
  $('#loading').hidden=true;$('#auth').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;
@@ -259,8 +268,8 @@ $('#auth-form').addEventListener('submit',async e=>{
   if(authMode==='reset'){if(password!==$('#auth-password-confirm').value)throw new Error('As senhas precisam ser iguais.');await api.changePassword(password);user=await api.currentUser();$('#auth-password').value='';$('#auth-password-confirm').value='';await enterApp();return;}
   if(authMode==='forgot'){await api.recover(email);$('#auth-message').textContent='Se houver uma conta com este e-mail, você receberá o link de recuperação.';return;}
   if(authMode==='signup') {
-   const result=await api.signUp(email,password,$('#auth-name').value.trim());
-   if(!result.user){$('#auth-message').textContent='Confira seu e-mail para confirmar o cadastro. Se já possui conta, use Entrar ou recupere sua senha.';return;}
+   const result=await api.signUp(email,password,$('#auth-name').value.trim(),$('#auth-crm').value.trim(),$('#auth-rqe').value.trim());
+   if(!result.user){$('#auth-message').textContent='Confirme o cadastro pelo link enviado ao seu e-mail.';return;}
    api.saveSession(result);
   }else await api.signIn(email,password);
   user=await api.currentUser();$('#auth-password').value='';

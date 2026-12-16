@@ -115,3 +115,258 @@ body.tv-mode .team-table td{padding:12px 16px}
 }
 
 :root{--ink:var(--gs-text);--muted:var(--gs-text-muted);--paper:var(--gs-bg);--card:var(--gs-surface);--line:var(--gs-border);--teal:var(--gs-primary);--teal-soft:var(--gs-primary-soft);--navy:var(--gs-blue-900);--orange:var(--gs-warning);--orange-soft:var(--gs-warning-soft);--red:var(--gs-danger)}
+
+
+/* ========================================================================
+   Tela fixa — a página em si não rola.
+   O cabeçalho e a navegação ficam presos; apenas a região de dados
+   (a tabela da equipe, por exemplo) rola por dentro da própria caixa.
+   Cada área de conteúdo mantém overflow:auto como válvula de segurança,
+   para que nada fique inalcançável em telas muito baixas.
+   ===================================================================== */
+html{height:100%}
+body{height:100dvh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+
+.topbar{flex:none;min-height:0;padding:12px 24px}
+.boot{flex:1;display:flex;align-items:center;justify-content:center}
+
+/* ---- entrada ---- */
+.auth-layout{flex:1;min-height:0;overflow:auto;align-content:center;padding:28px 28px;gap:48px}
+.auth-intro h1{font-size:30px;margin:0 0 16px}
+.auth-card{padding:22px}
+.auth-card h2{font-size:20px;margin-bottom:4px}
+.auth-card #auth-copy{margin-bottom:12px}
+.auth-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.auth-pair label{margin-top:0}
+.opt{font-weight:400;color:var(--muted)}
+
+/* ---- aplicação ---- */
+.app-shell{flex:1;min-height:0;overflow:hidden}
+.sidebar{min-height:0;overflow:auto;padding:20px 14px}
+.sidebar-generate{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;
+  gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;
+  background:var(--teal);color:#fff;text-decoration:none;font-size:13px;font-weight:600}
+.sidebar-generate:hover{background:var(--gs-primary-hover)}
+
+.main{min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:20px 26px 0}
+.main>.notice{flex:none}
+.page-heading{flex:none;margin-bottom:14px}
+.page-heading h1{font-size:23px;margin-bottom:0}
+.filters{flex:none;margin-bottom:14px}
+
+#view-dashboard{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#view-dashboard>.previous-alert,#view-dashboard>.deadline-banner,#view-dashboard>.metrics{flex:none}
+#view-dashboard>.metrics{margin-bottom:14px}
+#view-dashboard>.panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-bottom:0}
+#view-dashboard>.panel>.panel-heading,#view-dashboard>.panel>.chips,#view-dashboard>.panel>.panel-footer{flex:none}
+#view-dashboard>.panel>.table-scroll{flex:1;min-height:0;overflow:auto}
+#view-dashboard>.footnote{flex:none;margin:8px 0;padding-bottom:10px}
+
+#view-mine,#view-account,#view-manage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:18px}
+
+/* ---- celular: navegação vira barra inferior fixa ---- */
+@media(max-width:760px){
+ .topbar{padding:9px 14px;gap:10px}
+ .brand{font-size:17px;gap:8px}
+ .brand-symbol{width:32px;height:34px;font-size:22px;border-radius:8px}
+ .brand small{display:none}
+ .top-actions{gap:10px}
+ .top-actions .quiet-link{display:none}
+
+ .auth-layout{display:flex;flex-direction:column;gap:14px;padding:16px 14px}
+ .auth-intro{order:2}
+ .auth-intro h1,.auth-intro>p{display:none}
+ .auth-card{order:1;padding:18px}
+
+ .app-shell{display:flex;flex-direction:column}
+ .main{order:1;flex:1;min-height:0;padding:14px 14px 0}
+ .page-heading h1{font-size:20px}
+
+ .sidebar{order:2;flex:none;flex-direction:row;align-items:stretch;overflow:visible;
+   border-right:0;border-top:1px solid var(--line);
+   padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+ .sidebar nav{display:flex;flex:1;gap:4px}
+ .sidebar .nav-item{flex:1;flex-direction:column;justify-content:center;gap:3px;
+   min-height:50px;padding:5px 2px;font-size:10px;line-height:1.15;border:0;background:none}
+ .sidebar .nav-item span{font-size:17px}
+ .sidebar-generate{display:none}
+}
+@media(max-height:620px){
+ .topbar{padding:7px 14px}
+ .main{padding-top:10px}
+ .page-heading{margin-bottom:9px}
+ .filters{margin-bottom:9px}
+ #view-dashboard>.metrics{margin-bottom:9px}
+}
+
+
+/* ========================================================================
+   Densidade do painel no celular: os blocos de apoio encolhem para que a
+   tabela da equipe — o conteúdo que importa — sempre apareça.
+   ===================================================================== */
+@media(max-width:760px){
+ /* filtros em uma linha só */
+ .filters{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+ .filters>div:first-child,.filters>div:nth-child(2){width:auto}
+ .filters label{display:none}
+ .filters>div:first-child{grid-column:1/-1}
+ .month-nav{display:flex;gap:6px}
+ .month-nav button{min-width:42px;padding:0 10px}
+ .month-nav input{flex:1;min-width:0}
+ .filters>div:nth-child(2){grid-column:1}
+ .filters .filter-refresh{grid-column:2;min-height:42px;padding:0 12px;font-size:0}
+ .filters .filter-refresh::before{content:"↻";font-size:17px}
+
+ /* avisos em uma linha */
+ .previous-alert,.deadline-banner{padding:9px 12px;gap:9px;font-size:12px;margin-bottom:9px;
+   border-radius:9px;align-items:center}
+ .previous-alert p,.deadline-banner p{display:none}
+ .previous-alert strong,.deadline-banner strong{font-size:12.5px;line-height:1.3}
+ .deadline-banner .banner-icon{font-size:15px}
+ .previous-alert .button,.previous-alert button{min-height:34px;padding:5px 10px;font-size:11.5px;white-space:nowrap}
+
+ /* indicadores: quatro blocos pequenos lado a lado */
+ #view-dashboard>.metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:9px}
+ .metric{padding:7px 6px;border-radius:9px;text-align:center}
+ .metric .metric-top{display:block;font-size:9px;line-height:1.2;white-space:nowrap;
+   overflow:hidden;text-overflow:ellipsis}
+ .metric strong{font-size:19px;line-height:1.15;display:block}
+ .metric small{display:none}
+
+ /* a tabela recebe o que sobra e rola por dentro */
+ #view-dashboard>.panel{min-height:190px}
+ .panel-heading{padding:10px 12px;gap:8px}
+ .panel-heading h2{font-size:14px}
+ .chips{padding:8px 12px;gap:6px}
+ .table-tools input{min-height:38px;font-size:14px}
+ #view-dashboard>.footnote{display:none}
+}
+@media(max-width:760px){
+ /* o aviso do mês anterior cabe em uma linha, sem quebrar */
+ .previous-alert{flex-wrap:nowrap;padding:7px 10px}
+ .previous-alert>div:first-child,.previous-alert>span:first-child{min-width:0;overflow:hidden;
+   text-overflow:ellipsis;white-space:nowrap}
+ .previous-alert strong{white-space:nowrap}
+
+ /* cabeçalho do painel em uma linha: título e busca */
+ .panel-heading{flex-wrap:nowrap;align-items:center}
+ .panel-heading>div:first-child{min-width:0}
+ .table-tools{flex:1;min-width:0;max-width:170px}
+
+ /* a tabela sempre visível */
+ #view-dashboard>.panel{min-height:168px}
+ #view-dashboard>.panel>.table-scroll{min-height:92px}
+ .team-table th{font-size:9px}
+ .team-table td{padding:8px 10px}
+}
+@media(max-width:760px){
+ /* Os chips abaixo já trazem os mesmos quatro números e ainda filtram:
+    no celular eles substituem a faixa de indicadores. */
+ #view-dashboard>.metrics{display:none}
+
+ /* A barra inferior já diz em que tela a pessoa está. */
+ .page-heading{margin-bottom:9px}
+ .page-heading>div:first-child{display:none}
+ .page-heading .heading-actions{width:100%}
+ .page-heading .heading-actions .button{flex:1;min-height:42px}
+
+ #view-dashboard>.panel{min-height:230px}
+ #view-dashboard>.panel>.table-scroll{min-height:150px}
+ .chips{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+ .chips::-webkit-scrollbar{display:none}
+ .chip{white-space:nowrap}
+}
+@media(max-width:760px){
+ /* o aviso do mês anterior volta a ser uma linha só (regra anterior o empilhava) */
+ .previous-alert{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;padding:8px 10px}
+ .previous-alert>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .previous-alert>button{flex:0 0 auto;min-height:32px;padding:4px 9px;font-size:11px}
+
+ /* linhas da equipe mais densas: cabe mais gente na tela */
+ .team-table tr{padding:9px 11px;gap:5px 10px}
+ .team-table .doctor-cell{gap:8px}
+ .team-table .avatar{width:28px;height:28px;font-size:10px}
+ .team-table .doctor strong{font-size:13.5px;line-height:1.25}
+ .team-table .doctor small{font-size:10.5px}
+ .team-table td{font-size:12px}
+}
+@media(max-width:760px){
+ /* A ação de gerar fica fixa na barra superior; o título some porque a
+    barra inferior já diz em que tela a pessoa está. Isso devolve a
+    altura do cabeçalho para a lista da equipe. */
+ .top-actions .quiet-link{display:inline-flex;align-items:center;min-height:36px;
+   padding:6px 11px;border:1px solid var(--teal);border-radius:8px;background:var(--teal);
+   color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-decoration:none}
+ .top-actions .identity,.top-actions #identity{display:none}
+ .page-heading{display:none}
+
+ /* mês e unidade na mesma linha */
+ .filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:7px}
+ .filters>div:first-child{grid-column:1}
+ .filters>div:nth-child(2){grid-column:2}
+ .filters .filter-refresh{grid-column:3}
+ .month-nav input{font-size:13px;padding:8px 6px}
+ .filters select{font-size:13px}
+
+ /* prazo em uma linha */
+ .deadline-banner{padding:8px 10px}
+ .deadline-banner>div{min-width:0}
+ .deadline-banner strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+ #view-dashboard>.panel{min-height:260px}
+ #view-dashboard>.panel>.table-scroll{min-height:170px}
+}
+@media(max-width:760px){
+ /* o seletor nativo de mês é estreito: some com o ícone e ganha largura */
+ .filters{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto}
+ .month-nav input::-webkit-calendar-picker-indicator{display:none}
+ .month-nav input{font-size:12.5px;padding:8px 2px;text-align:center}
+ .month-nav button{min-width:34px;padding:0 6px}
+
+ /* cabeçalho e rodapé do painel mais rasos */
+ .panel-heading{padding:8px 11px}
+ .panel-heading h2{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .panel-footer{padding:7px 11px;font-size:10.5px;line-height:1.4}
+}
+@media(max-width:760px){
+ /* o mês é escrito por extenso pelo próprio navegador ("dezembro de 2026"):
+    precisa da maior fatia da linha. A unidade pode truncar sem prejuízo. */
+ .filters{grid-template-columns:minmax(0,1.7fr) minmax(0,.85fr) auto;gap:6px}
+ .month-nav input{font-size:12px}
+ .table-tools{max-width:128px}
+ .table-tools input{font-size:12.5px;min-height:34px;padding:6px 9px}
+ .panel-footer{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media(max-width:760px){
+ .panel-footer{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:none}
+}
+@media(max-width:760px){
+ /* o cadastro tem quatro campos: tudo encolhe para caber sem rolar */
+ .auth-layout{padding:10px 12px;gap:10px}
+ .auth-card{padding:14px 14px 16px;border-radius:12px}
+ .auth-card h2{font-size:18px;margin-bottom:8px}
+ .auth-card .segmented{margin-bottom:12px}
+ .auth-card .segmented button{min-height:38px;font-size:13px}
+ .auth-card label{font-size:12px;margin-bottom:4px}
+ .auth-card form>label:not(:first-child){margin-top:10px}
+ .auth-card input{min-height:42px;padding:8px 11px;font-size:16px}
+ .auth-pair{gap:10px;margin-top:10px}
+ .auth-card .field-hint{font-size:11px;line-height:1.4;margin:8px 0 0}
+ .auth-card form>button{margin-top:12px;min-height:46px}
+ .auth-card .text-button{min-height:34px;font-size:12.5px;margin-top:2px}
+ .auth-route{display:flex;gap:6px;font-size:10.5px}
+ .auth-route span{flex:1;text-align:center;padding:6px 2px}
+ .auth-intro>a{font-size:12px}
+}
+@media(max-width:760px){
+ /* durante o cadastro a tela é do formulário: o resumo das etapas sai de cena */
+ #auth:has([data-auth="signup"].active) .auth-intro{display:none}
+ .auth-card .field-hint{font-size:10.5px}
+}
+
+
+/* trava final: nem o documento nem o corpo rolam; a rolagem vive dentro
+   da área de conteúdo de cada tela */
+html{height:100%;overflow:hidden}
+body{overscroll-behavior:none}
+#view-manage{overflow:auto;overscroll-behavior:contain}
