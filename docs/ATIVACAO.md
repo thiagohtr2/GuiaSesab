@@ -15,9 +15,9 @@ Configuração versionada em `netlify.toml`:
 - conteúdo estático: `dist/`;
 - funções: `netlify/functions/`, com bundler esbuild;
 - API: `/api/*`, atendida por `netlify/functions/api.mjs`;
-- migração: `netlify/database/migrations/202611130001_portal.sql`, aplicada automaticamente pelo Netlify.
+- migrações: todos os `.sql` de `netlify/database/migrations/`, aplicados automaticamente pelo Netlify, em ordem, imediatamente antes de publicar o deploy.
 
-O banco é habilitado manualmente em **Data & Storage > Database** deste projeto (o pacote `@netlify/database` não é usado, então o Netlify não o provisiona sozinho). Com o banco habilitado, o Netlify aplica automaticamente o SQL de `netlify/database/migrations/` em cada deploy, imediatamente antes de publicar; se a migração falhar, o deploy não é publicado e o site anterior continua no ar. O driver `pg` só abre a conexão quando uma operação autenticada precisa dos dados. As credenciais são lidas exclusivamente no servidor, das variáveis Netlify `NETLIFY_DB_URL` (nativo) ou `NETLIFY_DATABASE_URL` (integração anterior).
+O banco é habilitado manualmente em **Data & Storage > Database > Create a database manually** deste projeto (a caixa "Create a database with an AI agent" criaria um esquema próprio e conflitante; não use) (o pacote `@netlify/database` não é usado, então o Netlify não o provisiona sozinho). Com o banco habilitado, o Netlify aplica automaticamente o SQL de `netlify/database/migrations/` em cada deploy, imediatamente antes de publicar; se a migração falhar, o deploy não é publicado e o site anterior continua no ar. O driver `pg` só abre a conexão quando uma operação autenticada precisa dos dados. As credenciais são lidas exclusivamente no servidor, das variáveis Netlify `NETLIFY_DB_URL` (nativo) ou `NETLIFY_DATABASE_URL` (integração anterior).
 
 Contingência: `npm run db:migrate`, executado em ambiente autorizado com a variável de conexão, aplica o mesmo esquema apenas se ele ainda não existir. Não é necessário no fluxo normal. Não envie credenciais pelo chat.
 O script de build copia somente o frontend para `dist/`. As Functions são empacotadas separadamente pelo Netlify. Dependências, SQL, testes e documentação operacional não são publicados como arquivos estáticos.
@@ -45,10 +45,12 @@ Não existe promoção automática do primeiro usuário. Metadata de cadastro, e
 
 ## 4. Unidades e permissões
 
-- Master: crie a unidade com o nome oficial e a empresa que irão para o formulário.
-- Master: em **Contas e permissões**, defina sua unidade e a de cada médico. Durante a fase de teste, o proprietário pode controlar diretamente todos os vínculos.
-- Master: promova administradores. O papel admin administra a unidade à qual a conta está vinculada. Um admin ainda sem unidade pode criar uma; admin já vinculado não cria outra sem intervenção do master.
-- Médico: pode solicitar entrada em uma unidade. O admin dessa unidade aprova pessoas sem vínculo; transferências entre unidades exigem o master.
+- Quem coordena uma equipe cria a unidade em **Minha conta → Criar unidade**, com o nome oficial e a empresa que irão para o formulário. Quem cria passa a administrar a unidade.
+- A administração abre **Administração → Equipe da unidade**, mostra o **link de convite** e o envia à equipe. Quem se cadastra pelo link entra direto, sem aprovação. **Gerar outro** invalida o link anterior; quem já entrou continua dentro.
+- A mesma pessoa pode participar de várias unidades e escolhe, no gerador, para qual unidade a guia está sendo feita.
+- A administração promove, rebaixa e remove membros da **sua** unidade. A unidade nunca fica sem administrador, e ninguém se remove da unidade que administra.
+- Sem convite, o médico ainda pode solicitar entrada; a administração da unidade decide.
+- Master: vê todas as unidades e pode somar vínculos em **Contas e permissões**.
 - Os vínculos novos não transferem arquivos antigos: o histórico permanece na unidade original.
 - Selecione **mês e unidade** para editar o prazo. A data inclui o dia inteiro, até 23h59, no horário de Salvador. É um alerta; não bloqueia anexos enviados com atraso.
 
