@@ -226,6 +226,7 @@ function renderMine() {
   const formulario=`<form id="upload-form" class="guia-anexo"${guide.uploaded_at?' data-recolhido="1"':''}>${guide.uploaded_at?'':`<h3>${ICONES.caneta} Anexar a guia assinada</h3>`}<p>Envie o PDF inteiro, do jeito que saiu do gov.br, com todas as páginas. Até 15 MB.</p>${guide.uploaded_at?'<p class="notice">Trocar o arquivo reinicia a impressão e o envio. O anterior fica guardado.</p>':''}<label for="signed-file">Escolher o arquivo assinado</label><input id="signed-file" type="file" accept="application/pdf,.pdf" required><label class="check"><input id="signed-declaration" type="checkbox" required> Confiro que esta é a minha guia do mês, já assinada.</label><button class="guia-botao">${guide.uploaded_at?'Substituir anexo':'Anexar guia assinada'}</button></form>`;
   html+=guide.uploaded_at?`<details class="guia-trocar"><summary>Preciso trocar o arquivo assinado</summary>${formulario}</details>`:formulario;
  }
+ if(guide?.generated_upload_id&&!guide.uploaded_at)html+=`<button data-action="my-generated" class="guia-link-botao">${ICONES.portal} Baixar a minha guia para assinar</button>`;
  if(guide?.current_upload_id)html+='<button data-action="my-original" class="guia-link-botao">Baixar o arquivo assinado</button>';
  html+='<a class="guia-link-botao" href="https://validar.iti.gov.br/" target="_blank" rel="noopener noreferrer">Conferir uma assinatura ↗</a>';
 
@@ -518,7 +519,8 @@ $('#app').addEventListener('click',e=>{
   if(action==='print-one')return printOne(id);
   if(action==='print-generated')return printGenerated(id);
   if(action==='row-send'){const r=rows.find(x=>x.guide_id===id);if(!await confirmAction('Confirmar envio?',`Confirme que a guia impressa de ${r?.name||'médico'} foi efetivamente entregue/enviada ao destino.`))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:b.dataset.upload});await load();notify('Envio registrado.');return;}
-  if(action==='my-original')return openOriginal(rows.find(r=>r.user_id===user.id)?.current_upload_id);
+  if(action==='my-original')return openOriginal(rows.find(r=>r.user_id===user.id&&r.unit_id===selectedUnit())?.current_upload_id);
+  if(action==='my-generated')return openOriginal(rows.find(r=>r.user_id===user.id&&r.unit_id===selectedUnit())?.generated_upload_id);
   if(action==='print') {if(!await confirmAction('Confirmar impressão?','Confirme apenas após imprimir todas as folhas deste lote. A data e sua conta ficarão registradas.'))return;await api.rpc('gs_confirm_print',{p_batch:id});}
   if(action==='send') {const g=adminGuides.find(g=>g.id===id);if(!await confirmAction('Confirmar envio?','Confirme que a guia impressa foi efetivamente entregue/enviada ao destino.'))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:g.current_upload_id});}
   if(action==='reopen') {if(!await confirmAction('Reabrir guia?','As confirmações de impressão e envio serão removidas. O anexo continua preservado e o médico poderá substituí-lo. A operação ficará no histórico.'))return;await api.rpc('gs_reopen',{p_guide:id});}

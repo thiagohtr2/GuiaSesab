@@ -500,3 +500,4 @@ body:has(#auth:not([hidden])) .sidebar-generate{display:none}
 .msg-acao{display:inline-flex;margin-left:10px;min-height:36px;padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:white;color:inherit;font-size:13px;font-weight:500}
 #global-message{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 #auth-message .msg-acao{margin:8px 0 0}
+.guia-link-botao svg{margin-right:8px}
