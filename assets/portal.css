@@ -431,3 +431,55 @@ body:has(#auth:not([hidden])) .sidebar-generate{display:none}
  .team-table tr.me{background:var(--teal-soft);box-shadow:inset 3px 0 0 var(--teal)}
  .team-table .row-actions:empty{display:none}
 }
+
+/* ===== Minha guia =========================================================
+   Uma coisa de cada vez: o que falta agora, em letra grande, com um botão
+   só; e abaixo a trilha das etapas, para quem quiser conferir onde está. */
+.guia-hero{background:white;border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:14px;padding:22px 20px;margin-bottom:16px}
+.guia-hero.acao{border-left-color:var(--teal)}
+.guia-hero.andamento{border-left-color:var(--orange)}
+.guia-hero.ok{border-left-color:var(--gs-success)}
+.guia-mes{margin:0 0 6px;font:500 12px/1.4 var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.guia-hero h2{font-size:24px;line-height:1.25;margin-bottom:8px;letter-spacing:-.4px}
+.guia-texto{margin:0;font-size:16px;line-height:1.55;color:var(--gs-text-secondary)}
+.guia-botao{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:10px;background:var(--teal);color:#fff;font-size:17px;font-weight:600;text-decoration:none;cursor:pointer}
+.guia-botao:hover{background:var(--gs-primary-hover)}
+.guia-prazo{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.guia-etapas{background:white;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.guia-etapas-titulo{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.guia-etapas ol{list-style:none;margin:0;padding:0}
+.guia-etapas li{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--gs-bg);font-size:16px;color:var(--gs-placeholder)}
+.guia-etapas li:last-child{border-bottom:0}
+.guia-icone{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--gs-bg);color:var(--gs-placeholder)}
+.guia-etapa-nome{flex:1;line-height:1.35}
+.guia-etapa-quando{font:500 13px/1.4 var(--mono);color:var(--gs-placeholder);white-space:nowrap}
+.guia-etapas li.feita{color:var(--ink)}
+.guia-etapas li.feita .guia-icone{background:var(--teal-soft);color:var(--gs-success)}
+.guia-etapas li.feita .guia-etapa-quando{color:var(--muted)}
+.guia-etapas li.agora{color:var(--ink);font-weight:600}
+.guia-etapas li.agora .guia-icone{background:var(--teal);color:#fff}
+.guia-etapas li.agora .guia-etapa-quando{color:var(--teal)}
+.guia-unidade{margin:0 0 16px;font-size:13px;color:var(--muted)}
+.guia-anexo{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.guia-anexo h3{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:8px}
+.guia-anexo>p{font-size:15px;color:var(--gs-text-secondary);margin-bottom:16px;line-height:1.5}
+.guia-anexo label{font-size:15px;margin-bottom:8px}
+.guia-anexo input[type=file]{padding:12px;font-size:15px}
+.guia-anexo .check{font-size:15px;line-height:1.4;align-items:flex-start;margin:18px 0 0}
+.guia-anexo .check input{margin-top:2px;width:22px;height:22px;flex:none}
+.guia-link-botao{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--teal);font-size:15px;font-weight:500;text-decoration:none;cursor:pointer}
+@media(max-width:760px){
+ .guia-hero{padding:18px 16px}
+ .guia-hero h2{font-size:21px}
+ .guia-texto{font-size:15px}
+ .guia-etapas{padding:14px 16px}
+ .guia-etapas li{font-size:15px;padding:9px 0;gap:12px}
+ .guia-icone{width:36px;height:36px}
+}
+/* O mês vem em letra normal: caixa alta espaçada cansa quem lê devagar. */
+.guia-mes{font:500 15px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--gs-text-secondary)}
+.guia-etapa-quando{font-family:var(--sans);font-size:14px}
+.guia-trocar{background:white;border:1px solid var(--line);border-radius:14px;margin-bottom:16px;overflow:hidden}
+.guia-trocar>summary{padding:18px 20px;font-size:15px;font-weight:500;color:var(--teal);cursor:pointer;min-height:54px;display:flex;align-items:center}
+.guia-trocar[open]>summary{border-bottom:1px solid var(--line)}
+.guia-trocar .guia-anexo{border:0;border-radius:0;margin:0}

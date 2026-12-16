@@ -151,21 +151,75 @@ function renderTable() {
 <td class="actions-col"><div class="row-actions">${acao}</div></td></tr>`;}).join(''):`<tr><td colspan="3" class="empty-state"><strong>${all.length?'Ninguém nesta situação':'Nenhum médico vinculado'}</strong>${all.length?'Escolha outro filtro ou limpe a busca.':'Os médicos aparecem aqui assim que a conta for vinculada à unidade.'}</td></tr>`;
  $('#table-footer').textContent=`${data.length} de ${plural(all.length,'médico','médicos')} · Referência ${monthName($('#reference').value)} · Atualizado às ${lastUpdated?clock(lastUpdated):'—'} · Horário de Salvador`;
 }
+/* Ícones das etapas: traço simples, sem texto dentro, para a etapa ser
+   reconhecida de longe por quem não quer ler. */
+const svg=(d,extra='')=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
+const ICONES={
+ documento:svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),
+ portal:svg('<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
+ caneta:svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>'),
+ impressora:svg('<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>'),
+ entregue:svg('<path d="M22 11.1V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9"/><path d="m2 7 10 6 10-6"/><path d="m16 19 2 2 4-4"/>'),
+ certo:svg('<path d="m5 13 4 4L19 7"/>')
+};
 function renderMine() {
  const guide=rows.find(r=>r.user_id===user.id&&r.unit_id===selectedUnit())||null;
- const items=[['Guia gerada',guide?.generated_at],['Enviada ao portal',guide?.generated_upload_id?guide.generated_at:null],['Anexo assinado',guide?.uploaded_at],['Impressão',guide?.printed_at],['Envio',guide?.sent_at]];
- let html='<div class="progress-steps">'+items.map(([label,value],i)=>`<div class="progress-step ${value?'done':''}"><span class="step-number">${value?'✓':i+1}</span><strong>${label}</strong><small class="muted">${value?esc(stamp(value)):'Aguardando'}</small></div>`).join('')+'</div>';
- if(!profile)html+='<div class="notice">Complete o cadastro na aba Minha conta para vincular suas guias ao portal.</div>';
- else if(!memberships.length)html+='<div class="notice">Sua conta ainda não participa de nenhuma unidade. Entre pelo link de convite da sua equipe ou solicite acesso em Minha conta.</div>';
- else if(myUnits().length>1)html+=`<div class="notice">Mostrando ${esc(units.find(u=>u.id===selectedUnit())?.name||'a unidade selecionada')}. Troque de unidade no seletor do Dashboard.</div>`;
- html+=`<section class="panel"><div class="panel-heading"><h2>Guia de ${esc($('#reference').value.split('-').reverse().join('/'))}</h2>${guide?badge(guide):''}</div><div class="panel-body"><p class="muted">Marque os dias no calendário como de costume e gere o PDF. Depois, assine o arquivo completo pelo serviço oficial e anexe-o aqui.</p><div class="row"><a class="button" href="index.html">1. Abrir gerador ↗</a><a class="button" href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer">2. Assinar com gov.br ↗</a><a href="https://validar.iti.gov.br/" target="_blank" rel="noopener noreferrer">Validar assinatura</a></div>`;
- if(guide?.guide_id&&!guide.sent_at)html+=`<form id="upload-form" class="upload-box" style="margin-top:24px"><h3>3. Anexe o PDF original assinado</h3><p class="muted">Inclua todas as páginas do arquivo gerado. Os relatórios serão excluídos apenas da cópia consolidada para impressão. Limite: 15 MB.</p>${guide.uploaded_at?'<p class="notice">Já há um anexo recebido. Substituí-lo reinicia as confirmações de impressão e envio. O original anterior fica preservado no histórico.</p>':''}<label for="signed-file">Arquivo PDF assinado</label><input id="signed-file" type="file" accept="application/pdf,.pdf" required><label class="check"><input id="signed-declaration" type="checkbox" required> Confirmei o médico, o mês e a assinatura deste documento.</label><button class="primary">${guide.uploaded_at?'Substituir anexo':'Anexar guia assinada'}</button><p class="field-hint">O portal registra o recebimento. A assinatura deve ser conferida no serviço oficial de validação.</p></form>`;
- else if(guide?.sent_at)html+='<div class="notice">A entrega desta guia foi concluída. Para corrigir o anexo, solicite a reabertura à administração.</div>';
- else html+='<div class="notice" style="margin-top:24px">Gere a guia deste mês com a sua conta conectada para habilitar o anexo.</div>';
- if(guide?.current_upload_id)html+='<button data-action="my-original" class="button" style="margin-top:16px">Baixar original assinado</button>';
- $('#my-guide').innerHTML=html+'</div></section>';
+ const mes=monthName($('#reference').value);
+ const etapas=[
+  ['documento','Guia gerada',guide?.generated_at],
+  ['portal','Guardada no portal',guide?.generated_upload_id?guide.generated_at:null],
+  ['caneta','Assinada e anexada',guide?.uploaded_at],
+  ['impressora','Impressa pela administração',guide?.printed_at],
+  ['entregue','Entregue à SESAB',guide?.sent_at]
+ ];
+ const feitas=etapas.filter(([,,data])=>data).length;
+ /* "Agora" é a etapa seguinte à última concluída: guardar no portal é opcional
+    e não pode travar a trilha de quem já assinou. */
+ const ultima=etapas.reduce((acc,[,,data],i)=>data?i:acc,-1);
+ const atual=ultima+1;
+ /* Uma só coisa para fazer agora, dita em uma frase e um botão. */
+ const passo=!profile?{titulo:'Complete seu cadastro',texto:'Precisamos do seu nome, CPF e CREMEB para montar a guia.',botao:'Ir para Minha conta',acao:'data-action="go-account"'}
+  :!memberships.length?{titulo:'Entre na sua unidade',texto:'Use o link de convite que a administração enviou.',botao:'Ir para Minha conta',acao:'data-action="go-account"'}
+  :!guide?.generated_at?{titulo:'Falta gerar a sua guia',texto:'Marque os dias de plantão e o sistema monta o PDF para você.',botao:'Gerar minha guia',link:'index.html'}
+  :!guide?.uploaded_at?{titulo:'Falta assinar e anexar',texto:'Assine o PDF pelo gov.br e anexe o arquivo assinado aqui embaixo.',botao:'Abrir o assinador gov.br',link:'https://assinador.iti.br/',externo:true}
+  :!guide?.printed_at?{titulo:'Com a administração',texto:'Sua guia assinada chegou. A administração vai imprimi-la.',pronto:true}
+  :!guide?.sent_at?{titulo:'Quase lá',texto:'Guia impressa. Falta a administração confirmar a entrega.',pronto:true}
+  :{titulo:'Tudo certo por aqui',texto:'Guia entregue. Nada pendente neste mês.',pronto:true};
+ const prazo=guide?.deadline?dateOnly(guide.deadline):'';
+ const tom=passo.pronto?(guide?.sent_at?'ok':'andamento'):'acao';
+
+ let html=`<section class="guia-hero ${tom}">
+  <p class="guia-mes">Sua guia de ${esc(mes)}</p>
+  <h2>${esc(passo.titulo)}</h2>
+  <p class="guia-texto">${esc(passo.texto)}</p>
+  ${passo.link?`<a class="guia-botao" href="${esc(passo.link)}"${passo.externo?' target="_blank" rel="noopener noreferrer"':''}>${esc(passo.botao)}${passo.externo?' ↗':''}</a>`
+   :passo.botao?`<button type="button" class="guia-botao" ${passo.acao}>${esc(passo.botao)}</button>`:''}
+  ${prazo&&!guide?.sent_at?`<p class="guia-prazo">Prazo de entrega: ${esc(prazo)}</p>`:''}
+ </section>
+ <section class="guia-etapas" aria-label="Etapas da guia">
+  <p class="guia-etapas-titulo">${feitas} de ${etapas.length} etapas concluídas</p>
+  <ol>${etapas.map(([icone,titulo,data],i)=>`<li class="${data?'feita':i===atual?'agora':''}">
+   <span class="guia-icone">${data?ICONES.certo:ICONES[icone]}</span>
+   <span class="guia-etapa-nome">${esc(titulo)}</span>
+   <span class="guia-etapa-quando">${data?esc(dateOnly(dayOf(data))):i===atual?'agora':'—'}</span>
+  </li>`).join('')}</ol>
+ </section>`;
+
+ if(myUnits().length>1)html+=`<p class="guia-unidade">Unidade: ${esc(units.find(u=>u.id===selectedUnit())?.name||'')}. Troque no seletor do topo.</p>`;
+
+ if(guide?.guide_id&&!guide.sent_at){
+  /* Com o anexo já recebido, trocar o arquivo é exceção: fica recolhido,
+     para a tela não oferecer trabalho a quem já terminou a sua parte. */
+  const formulario=`<form id="upload-form" class="guia-anexo"${guide.uploaded_at?' data-recolhido="1"':''}>${guide.uploaded_at?'':`<h3>${ICONES.caneta} Anexar a guia assinada</h3>`}<p>Envie o PDF inteiro, do jeito que saiu do gov.br, com todas as páginas. Até 15 MB.</p>${guide.uploaded_at?'<p class="notice">Trocar o arquivo reinicia a impressão e o envio. O anterior fica guardado.</p>':''}<label for="signed-file">Escolher o arquivo assinado</label><input id="signed-file" type="file" accept="application/pdf,.pdf" required><label class="check"><input id="signed-declaration" type="checkbox" required> Confiro que esta é a minha guia do mês, já assinada.</label><button class="guia-botao">${guide.uploaded_at?'Substituir anexo':'Anexar guia assinada'}</button></form>`;
+  html+=guide.uploaded_at?`<details class="guia-trocar"><summary>Preciso trocar o arquivo assinado</summary>${formulario}</details>`:formulario;
+ }
+ if(guide?.current_upload_id)html+='<button data-action="my-original" class="guia-link-botao">Baixar o arquivo assinado</button>';
+ html+='<a class="guia-link-botao" href="https://validar.iti.gov.br/" target="_blank" rel="noopener noreferrer">Conferir uma assinatura ↗</a>';
+
+ $('#my-guide').innerHTML=html;
  $('#upload-form')?.addEventListener('submit',e=>{e.preventDefault();busy(e.submitter,()=>uploadSigned(guide));});
 }
+
 function renderAccount() {
  const fields={name:profile?.name||user.user_metadata?.name||'',crm:profile?.crm||'',rqe:profile?.rqe||'',specialty:profile?.specialty||'ANESTESIOLOGIA',cpf:cpfFormatado(profile?.cpf||user.user_metadata?.cpf||'')};
  Object.entries(fields).forEach(([k,v])=>$('#profile-'+k).value=v);
@@ -434,6 +488,7 @@ $('#app').addEventListener('click',e=>{
   const id=b.dataset.id,action=b.dataset.action;
   if(action==='original')return openOriginal(id);
   if(action==='my-next')return setView('mine');
+  if(action==='go-account')return setView('account');
   if(action==='print-one')return printOne(id);
   if(action==='print-generated')return printGenerated(id);
   if(action==='row-send'){const r=rows.find(x=>x.guide_id===id);if(!await confirmAction('Confirmar envio?',`Confirme que a guia impressa de ${r?.name||'médico'} foi efetivamente entregue/enviada ao destino.`))return;await api.rpc('gs_mark_sent',{p_guide:id,p_upload:b.dataset.upload});await load();notify('Envio registrado.');return;}
