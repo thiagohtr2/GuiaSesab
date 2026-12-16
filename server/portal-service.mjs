@@ -139,7 +139,24 @@ export function errorResponse(error){
  if(error instanceof HttpError)return Response.json({message:error.message},{status:error.status,headers:{'Cache-Control':'no-store'}});
  if(error.code==='P0001'||error.code==='23514')return Response.json({message:error.code==='P0001'?error.message:'Dados inválidos. Confira os campos.'},{status:400,headers:{'Cache-Control':'no-store'}});
  if(error.name==='MissingIdentityError')return Response.json({message:'O Netlify Identity ainda precisa ser habilitado para este site.'},{status:503,headers:{'Cache-Control':'no-store'}});
- if(error.name==='AuthError')return Response.json({message:error.status===403?'Acesso recusado. Confira a confirmação do e-mail.':'Não foi possível autenticar. Confira seus dados ou solicite um novo link.'},{status:Math.min(Math.max(error.status||400,400),503),headers:{'Cache-Control':'no-store'}});
+ if(error.name==='AuthError'){
+  /* O Identity responde em inglês e com casos bem diferentes sob o mesmo erro.
+     Sem traduzir, "e-mail não confirmado" e "senha errada" viravam a mesma
+     frase e ninguém sabia o que fazer. O texto bruto fica só no log. */
+  const bruto=String(error.message||'').toLowerCase();
+  const casos=[
+   [/already (registered|exists)|duplicate/,'Este e-mail já tem conta. Entre normalmente ou use "Esqueci minha senha".',409],
+   [/not confirmed|confirmation/,'Confirme o cadastro pelo link enviado ao seu e-mail. Veja também a caixa de spam.',403],
+   [/signups? (not allowed|disabled)/,'O cadastro está fechado neste site. Peça acesso à administração.',403],
+   [/password/,'Senha recusada pelo servidor. Use pelo menos oito caracteres.',400],
+   [/cross-origin/,'Sessão expirada. Recarregue a página e tente de novo.',403],
+   [/timed out|timeout/,'O serviço de contas demorou a responder. Tente de novo em instantes.',503]
+  ];
+  const achado=casos.find(([padrao])=>padrao.test(bruto));
+  console.error('GuiaSesab identity failure',{status:error.status||0,msg:error.message});
+  return Response.json({message:achado?achado[1]:'E-mail, CPF ou senha incorretos.'},
+   {status:Math.min(Math.max(achado?achado[2]:(error.status||401),400),503),headers:{'Cache-Control':'no-store'}});
+ }
  if(error.code==='DB_NOT_CONFIGURED')return Response.json({message:'A ativação do banco do portal ficou para a próxima etapa. O gerador de guias continua disponível.'},{status:503,headers:{'Cache-Control':'no-store'}});
  if(['42P01','42883'].includes(error.code))return Response.json({message:'O banco Netlify ainda precisa receber a migração do portal.'},{status:503,headers:{'Cache-Control':'no-store'}});
  // Do not expose SQL, connection strings, raw upstream responses, email or tokens.
