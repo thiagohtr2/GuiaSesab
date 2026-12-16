@@ -407,3 +407,9 @@ body{overscroll-behavior:none}
 /* Sem conta não há guia para gerar: o atalho some da tela de acesso. */
 body:has(#auth:not([hidden])) .top-actions .quiet-link,
 body:has(#auth:not([hidden])) .sidebar-generate{display:none}
+
+/* A tela de acesso é só o cartão, centrado: sem conta não há nada a fazer
+   fora dele, nem gerador a visitar. */
+.auth-layout{display:flex;align-items:center;justify-content:center;padding:28px 20px;max-width:none}
+#auth .auth-card{width:min(440px,100%)}
+@media(max-width:760px){.auth-layout{padding:14px 14px}}

@@ -146,15 +146,24 @@ export function errorResponse(error){
   const bruto=String(error.message||'').toLowerCase();
   const casos=[
    [/already (registered|exists)|duplicate/,'Este e-mail já tem conta. Entre normalmente ou use "Esqueci minha senha".',409],
+   [/sending.*(mail|email)|smtp|mailer/,'A conta não pôde ser criada porque o e-mail de confirmação não saiu. O envio de e-mails do site precisa ser configurado no Netlify.',503],
    [/not confirmed|confirmation/,'Confirme o cadastro pelo link enviado ao seu e-mail. Veja também a caixa de spam.',403],
-   [/signups? (not allowed|disabled)/,'O cadastro está fechado neste site. Peça acesso à administração.',403],
+   [/signups? (not allowed|disabled)|not authorized|invite/,'O cadastro está fechado neste site. Peça acesso à administração.',403],
    [/password/,'Senha recusada pelo servidor. Use pelo menos oito caracteres.',400],
    [/cross-origin/,'Sessão expirada. Recarregue a página e tente de novo.',403],
    [/timed out|timeout/,'O serviço de contas demorou a responder. Tente de novo em instantes.',503]
   ];
   const achado=casos.find(([padrao])=>padrao.test(bruto));
   console.error('GuiaSesab identity failure',{status:error.status||0,msg:error.message});
-  return Response.json({message:achado?achado[1]:'E-mail, CPF ou senha incorretos.'},
+  /* Caso desconhecido: mostramos o que o serviço de contas respondeu, sem
+     e-mails nem tokens. Uma frase genérica aqui deixa a pessoa sem saída,
+     e "senha incorreta" no cadastro não quer dizer nada. */
+  const detalhe=String(error.message||'').replace(/[^\s@]+@[^\s@]+/g,'…')
+   .replace(/[A-Za-z0-9._-]{24,}/g,'…').replace(/\s+/g,' ').trim().slice(0,120);
+  const fallback=error.gsAction==='signup'
+   ?'Não foi possível criar a conta'+(detalhe?' ('+detalhe+')':'')+'.'
+   :'E-mail, CPF ou senha incorretos.';
+  return Response.json({message:achado?achado[1]:fallback},
    {status:Math.min(Math.max(achado?achado[2]:(error.status||401),400),503),headers:{'Cache-Control':'no-store'}});
  }
  if(error.code==='DB_NOT_CONFIGURED')return Response.json({message:'A ativação do banco do portal ficou para a próxima etapa. O gerador de guias continua disponível.'},{status:503,headers:{'Cache-Control':'no-store'}});
@@ -200,7 +209,9 @@ export function createHandler({identity,transaction,getStore,lookupCpf}){
      if(await identity.getUser())fail(409,'Saia da conta atual antes de cadastrar outra pessoa.');
      const documento=cpf(body.cpf,true);
      if(await resolveCpf(documento))fail(409,'Este CPF já está cadastrado. Entre com ele ou recupere a senha.');
-     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim(),crm:text(body.crm,40).trim(),rqe:text(body.rqe,40).trim(),specialty:text(body.specialty,80).trim()||'ANESTESIOLOGIA',cpf:documento});
+     // A marca permite ao tratador de erro falar de cadastro, não de login.
+     const created=await identity.signup(email,password,{full_name:text(body.name,120).trim(),crm:text(body.crm,40).trim(),rqe:text(body.rqe,40).trim(),specialty:text(body.specialty,80).trim()||'ANESTESIOLOGIA',cpf:documento})
+      .catch(error=>{if(error&&typeof error==='object')error.gsAction='signup';throw error;});
      const active=await identity.getUser();return respond({user:active?.id===created.id?publicUser(active):null});
     }
     if(action==='confirm')return respond({user:publicUser(await identity.confirmEmail(text(body.token,2048)))});
